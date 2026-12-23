@@ -67,6 +67,10 @@ def answer(aid: str, question: str) -> dict:
             dict(
                 model=engine.model,
                 temperature=a.temperature,
+                # Grammaire JSON imposée côté llama.cpp, suivie du contrôle local.
+                grammar='root ::= "[" (id ("," id)?)? "]"\nid ::= "'
+                + '" | "'.join(map(str, passages))
+                + '"',
                 max_tokens=a.max_tokens,
                 messages=[
                     dict(role="system", content=system),

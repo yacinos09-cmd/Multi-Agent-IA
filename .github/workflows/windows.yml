@@ -26,6 +26,13 @@ jobs:
           name: Studio-Windows-x64
           path: Studio-Setup.exe
           if-no-files-found: error
+      - name: Installer le paquet dans le profil du runner
+        run: |
+          $proc = Start-Process -FilePath .\Studio-Setup.exe -ArgumentList '/S' -PassThru -Wait
+          if ($proc.ExitCode -ne 0) { throw "Installation impossible" }
+          if (!(Test-Path "$env:LOCALAPPDATA\StudioIA\app\Studio.exe")) { throw "Lanceur absent" }
       - name: Essai CPU sur modèles réels
         timeout-minutes: 12
-        run: app/runtime/python.exe app/check_cpu.py
+        run: |
+          Set-Location "$env:LOCALAPPDATA\StudioIA\app"
+          .\runtime\python.exe check_cpu.py

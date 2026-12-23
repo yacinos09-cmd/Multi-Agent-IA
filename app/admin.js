@@ -86,7 +86,8 @@ const labels = {
   graph: "URL Graph versionnée",
   port: "Port du tunnel local",
   public: "URL publique HTTPS",
-  proxy_ip: "Faire confiance à X-Real-IP (proxy local qui remplace cet en-tête uniquement)",
+  proxy_ip:
+    "Faire confiance à X-Real-IP (proxy local qui remplace cet en-tête uniquement)",
   cors: "Autoriser les widgets",
   rpm: "Requêtes par minute et par IP",
   limit: "Longueur maximale",
@@ -241,7 +242,21 @@ function settings(p) {
     el(box, "h3", "Journal");
     el(box, "pre").id = "events";
   }
-  if (tab === 2) btn(r, "Tester le webhook", () => action("web"));
+  if (tab === 2) {
+    btn(r, "Tester le webhook", () => action("web"));
+    btn(r, "Copier la configuration Caddy", async () => {
+      const u = new URL(cfg.settings.public);
+      if (u.protocol !== "https:" || u.pathname !== "/")
+        throw Error("Enregistrez une origine HTTPS à la racine du site.");
+      const caddy =
+        u.host +
+        " {\n  reverse_proxy 127.0.0.1:" +
+        cfg.settings.port +
+        " {\n    header_up X-Real-IP {remote_host}\n    flush_interval -1\n  }\n}";
+      await navigator.clipboard.writeText(caddy);
+      notify("Configuration du proxy copiée");
+    });
+  }
   if (tab === 4) btn(r, "Créer une sauvegarde ZIP", () => action("backup"));
 }
 function profile(p) {
