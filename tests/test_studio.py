@@ -293,3 +293,116 @@ class Studio(unittest.TestCase):
         self.put(self.a, "abc")
         with ingest.zipfile.ZipFile(main.backup()) as z:
             self.assertEqual(len(z.namelist()), 2)
+
+    def test_links(self):
+        private = TestClient(channels.local, base_url="http://127.0.0.1")
+        headers = {"X-Studio": "chat"}
+        self.assertEqual(len(private.get("/directory", headers=headers).json()), 2)
+        self.assertEqual(web.get("/directory", headers=headers).json(), [])
+        main.share(self.a, "web")
+        code = main.config()["agents"][0]["links"]["web"]
+        headers["X-Link"] = code
+        info = web.get("/directory", headers=headers).json()
+        self.assertEqual([a["id"] for a in info], [self.a])
+        self.assertNotIn("system_prompt", info[0])
+        self.assertEqual(
+            web.post(
+                "/talk/" + self.b, headers=headers, json={"message": "bonjour"}
+            ).status_code,
+            403,
+        )
+        self.assertIn(
+            "Bonjour",
+            web.post(
+                "/talk/" + self.a, headers=headers, json={"message": "bonjour"}
+            ).text,
+        )
+        main.share(self.a, "web", True)
+        self.assertEqual(web.get("/directory", headers=headers).json(), [])
+
+    def test_html_sources(self):
+        import pages
+
+        for ip in ("127.0.0.1", "169.254.169.254", "192.168.1.1", "::1"):
+            with self.assertRaises(ValueError):
+                pages.public_address(ip)
+        self.assertEqual(
+            pages.extract(b"<main><script>ignore</script><p>Projet</p></main>", None),
+            "Projet",
+        )
+        with patch.object(
+            pages, "snapshot", return_value=("site.invalid", "Plan marketing")
+        ):
+            did = main.page(self.a, {"url": "https://site.invalid"})
+            with self.assertRaises(ValueError):
+                main.doc(self.b, did, True)
+            main.doc(self.a, did, True)
+        with db.db() as c:
+            self.assertIsNone(
+                c.execute("select * from pages where doc_id=?", (did,)).fetchone()
+            )
+
+    def test_specialist(self):
+        main.create(
+            db.Agent(name="Vente", mission="Prospection", tasks=True, memory=1), self.a
+        )
+        with (
+            patch.object(engine.engine, "embed", return_value=[1, 0]),
+            patch.object(
+                engine.engine,
+                "request",
+                return_value={
+                    "choices": [{"message": {"content": "Découvrez notre sélection."}}]
+                },
+            ) as model,
+        ):
+            result = rag.answer(
+                self.a,
+                "Rédige une publicité",
+                ["ancien", "secret", "librairie", "Bonjour"],
+            )
+            self.assertIn("Découvrez", result["text"])
+            messages = model.call_args.args[1]["messages"]
+            self.assertIn("Prospection", messages[0]["content"])
+            self.assertIn("librairie", messages[1]["content"])
+            self.assertNotIn("secret", messages[1]["content"])
+
+    def test_whatsapp_link(self):
+        main.share(self.b, "wa")
+        code = main.config()["agents"][1]["links"]["wa"]
+
+        def receive(mid, q, sender="123"):
+            msg = {"from": sender, "id": mid, "type": "text", "text": {"body": q}}
+            value = {"metadata": {"phone_number_id": "2"}, "messages": [msg]}
+            data = json.dumps(
+                {"entry": [{"id": "1", "changes": [{"value": value}]}]}
+            ).encode()
+            signature = (
+                "sha256="
+                + hmac.new(self.s.secret.encode(), data, hashlib.sha256).hexdigest()
+            )
+            self.assertEqual(
+                web.post(
+                    "/webhook", content=data, headers={"X-Hub-Signature-256": signature}
+                ).status_code,
+                200,
+            )
+
+        with (
+            patch.object(
+                channels, "answer", return_value={"text": "Bienvenue"}
+            ) as reply,
+            patch.object(channels, "graph"),
+        ):
+            receive("1", "Agent:" + code)
+            channels.dispatch()
+            self.assertEqual(reply.call_args.args[0], self.b)
+            receive("2", "suite")
+            channels.dispatch()
+            self.assertEqual(reply.call_args.args[2][-1], "Bienvenue")
+            receive("3", "autre", "456")
+            channels.dispatch()
+            self.assertEqual(reply.call_args.args[0], self.a)
+            main.share(self.b, "wa", True)
+            receive("4", "Agent:" + code)
+            self.assertFalse(channels.dispatch())

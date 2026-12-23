@@ -1,6 +1,8 @@
 """Serveur exposable. Aucune route d'administration ici."""
 
 import ipaddress
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.responses import JSONResponse
 import hashlib, hmac, json, time, threading, collections
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import (
@@ -26,6 +28,70 @@ async def raw(req: Request, limit: int) -> bytes:
             raise HTTPException(413)
         buf.extend(block)
     return bytes(buf)
+
+
+local = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+local.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+
+@api.get("/chat")
+@local.get("/chat")
+def chat_page():
+    return FileResponse(
+        APP / "chat.html",
+        headers={
+            "Referrer-Policy": "no-referrer",
+            "Cache-Control": "no-store",
+            "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+        },
+    )
+
+
+@api.get("/chat.js")
+@local.get("/chat.js")
+def chat_script():
+    return FileResponse(APP / "chat.js", media_type="application/javascript")
+
+
+def available(req: Request) -> list[dict]:
+    if req.headers.get("x-studio") != "chat":
+        raise HTTPException(403)
+    with db() as c:
+        if req.app is local:
+            rows = c.execute("select id,config from agents")
+        else:
+            rows = c.execute(
+                "select id,config from agents join links on agent_id=id where channel='web' and token=?",
+                (req.headers.get("x-link", ""),),
+            )
+        return [
+            dict(
+                id=r["id"],
+                name=a.name,
+                domain=a.domain,
+                welcome=a.welcome,
+                suggestions=a.suggestions,
+                memory=a.memory,
+            )
+            for r in rows
+            if (a := Agent.model_validate_json(r["config"])).active
+        ]
+
+
+@api.get("/directory")
+@local.get("/directory")
+def directory(req: Request):
+    return JSONResponse(available(req), headers={"Cache-Control": "no-store"})
+
+
+@api.post("/talk/{aid}")
+@local.post("/talk/{aid}")
+async def talk(aid: str, req: Request):
+    if not any(a["id"] == aid for a in available(req)):
+        raise HTTPException(403)
+    return await respond(
+        req, aid, settings(), {"Cache-Control": "no-store", "X-Accel-Buffering": "no"}
+    )
 
 
 @api.get("/widget.js")
@@ -66,6 +132,10 @@ async def chat(key: str, req: Request):
     }
     if req.method == "OPTIONS":
         return Response(status_code=204, headers=headers)
+    return await respond(req, r["id"], s, headers)
+
+
+async def respond(req: Request, aid: str, s: Settings, headers: dict):
     now = time.monotonic()
     ip = req.client.host
     if s.proxy_ip and ip in ("127.0.0.1", "::1"):
@@ -86,7 +156,13 @@ async def chat(key: str, req: Request):
         raise HTTPException(429, headers=headers)
     bucket.append(now)
     try:
-        q = json.loads(await raw(req, 32768))["message"]
+        data = json.loads(await raw(req, 32768))
+        q = data["message"]
+        history = data.get("history", [])
+        if not isinstance(history, list) or any(
+            not isinstance(turn, str) for turn in history
+        ):
+            raise HTTPException(422)
     except (ValueError, TypeError, KeyError):
         raise HTTPException(400, headers=headers)
     if not isinstance(q, str) or not 0 < len(q.strip()) <= s.limit:
@@ -94,7 +170,7 @@ async def chat(key: str, req: Request):
     if not queue.acquire(False):
         raise HTTPException(503, headers=headers)
     try:
-        result = await run_in_threadpool(answer, r["id"], q)
+        result = await run_in_threadpool(answer, aid, q, history)
     except Exception as e:
         event("widget", type(e).__name__)
         raise HTTPException(503, headers=headers)
@@ -143,17 +219,70 @@ async def receive(req: Request):
                     ):
                         continue
                     for msg in v.get("messages", []):
-                        if msg.get("type") != "text" or not s.route:
+                        if msg.get("type") != "text":
                             continue
-                        data = protect(
+                        mid = msg["id"]
+                        # Verrou d'écriture avant le routage. Un doublon ne peut pas changer la session.
+                        if not c.execute(
+                            "insert or ignore into messages(id,state) values(?,'queued')",
+                            (mid,),
+                        ).rowcount:
+                            continue
+                        sender = msg["from"]
+                        q = msg["text"]["body"].strip()
+                        peer = hashlib.sha256(
+                            (s.waba + ":" + s.phone + ":" + sender).encode()
+                        ).hexdigest()
+                        route = s.route
+                        code = ""
+                        if q.casefold().startswith("agent:"):
+                            code = q[6:].strip()
+                            link = c.execute(
+                                "select agent_id from links where channel='wa' and token=?",
+                                (code,),
+                            ).fetchone()
+                            if not link:
+                                c.execute(
+                                    "update messages set state='invalid' where id=?",
+                                    (mid,),
+                                )
+                                continue
+                            c.execute(
+                                "replace into wa_sessions(peer,token,ts) values(?,?,unixepoch())",
+                                (peer, code),
+                            )
+                            route = link[0]
+                            q = "Bonjour"
+                        elif q.casefold() == "/reset":
+                            c.execute("delete from wa_sessions where peer=?", (peer,))
+                            q = "Bonjour"
+                        else:
+                            link = c.execute(
+                                "select agent_id,l.token from links l join wa_sessions w on w.token=l.token where peer=? and w.ts>unixepoch()-86400 and channel='wa'",
+                                (peer,),
+                            ).fetchone()
+                            if link:
+                                route, code = link
+                                c.execute(
+                                    "update wa_sessions set ts=unixepoch() where peer=?",
+                                    (peer,),
+                                )
+                        if not route:
+                            c.execute(
+                                "update messages set state='unassigned' where id=?",
+                                (mid,),
+                            )
+                            continue
+                        payload = protect(
                             json.dumps(
-                                [msg["from"], msg["text"]["body"], s.phone, s.waba]
+                                [sender, q, s.phone, s.waba, peer, code]
                             ).encode()
                         )
-                        count += c.execute(
-                            "insert or ignore into messages(id,agent_id,payload,state) values(?,?,?,'queued')",
-                            (msg["id"], s.route, data),
-                        ).rowcount
+                        c.execute(
+                            "update messages set agent_id=?,payload=? where id=?",
+                            (route, payload, mid),
+                        )
+                        count += 1
     except (ValueError, TypeError, KeyError, AttributeError):
         raise HTTPException(400)
     event("webhook", f"{count} nouveau(x)")
@@ -183,15 +312,30 @@ def dispatch() -> bool:
         return False
     state = "error"
     try:
-        to, q, phone, waba = json.loads(protect(r["payload"], True))
+        to, q, phone, waba, *extra = json.loads(protect(r["payload"], True))
         s = settings()
-        if (phone, waba, r["agent_id"]) != (s.phone, s.waba, s.route) or not s.route:
+        peer, code = extra or ("", "")
+        aid = r["agent_id"]
+        history = []
+        if (phone, waba) != (s.phone, s.waba) or not aid:
+            raise ValueError("Routage modifié")
+        if code:
+            with db() as c:
+                row = c.execute(
+                    "select w.context from wa_sessions w join links l on w.token=l.token where w.peer=? and w.token=? and l.agent_id=? and l.channel='wa'",
+                    (peer, code, aid),
+                ).fetchone()
+                if not row:
+                    raise ValueError("Session remplacée")
+                if row[0]:
+                    history = json.loads(protect(row[0], True))
+        elif aid != s.route:
             raise ValueError("Routage modifié")
         if len(q) > s.limit:
             body = "Message trop long."
         else:
             try:
-                body = answer(s.route, q)["text"]
+                body = answer(aid, q, history)["text"]
             except (TimeoutError, httpx.TimeoutException, RuntimeError):
                 body = "Service temporairement indisponible. Merci de réessayer."
         # Aucun nouvel envoi automatique après une issue réseau ambiguë.
@@ -208,6 +352,24 @@ def dispatch() -> bool:
             ),
         )
         state = "sent"
+        if code:
+            from db import agent
+
+            memory = agent(aid).memory
+            context = (
+                protect(
+                    json.dumps(
+                        (history + [q[:400], body[:500]])[-2 * memory :]
+                    ).encode()
+                )
+                if memory
+                else None
+            )
+            with db() as c:
+                c.execute(
+                    "update wa_sessions set context=? where peer=? and token=?",
+                    (context, peer, code),
+                )
     except Exception as e:
         event("whatsapp", type(e).__name__)
     finally:
@@ -229,6 +391,7 @@ def worker(stop: threading.Event) -> None:
                         "delete from events where ts<unixepoch()-?",
                         (settings().retention * 86400,),
                     )
+                    c.execute("delete from wa_sessions where ts<unixepoch()-86400")
                 last = time.time()
             dispatch()
         except Exception as e:

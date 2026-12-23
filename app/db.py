@@ -24,6 +24,14 @@ class Agent(BaseModel):
     description: str = ""
     domain: str = ""
     language: str = "fr"
+    mission: str = Field("", max_length=700)
+    audience: str = Field("", max_length=180)
+    tone: str = Field("Professionnel", max_length=80)
+    output_style: str = Field("Réponse directe", max_length=120)
+    welcome: str = Field("", max_length=400)
+    suggestions: list[str] = Field(default_factory=list, max_length=8)
+    memory: int = Field(3, ge=0, le=6)
+    tasks: bool = False
     general_knowledge: bool = True
     system_prompt: str = "Réponds naturellement, avec clarté et bienveillance."
 
@@ -63,6 +71,8 @@ class Settings(BaseModel):
     oom: bool = True
     paused: bool = False
     token: str = ""
+    wa_number: str = Field("", pattern=r"^(?:[1-9]\d{6,14})?$")
+    chat_port: int = Field(8766, ge=1024, le=65535)
     phone: str = Field("", pattern=r"^\d*$")
     waba: str = Field("", pattern=r"^\d*$")
     verify: str = ""

@@ -57,6 +57,16 @@ function btn(p, t, fn, cls = "") {
 const labels = {
   name: "Nom",
   description: "Description",
+  mission: "Mission et tâches autorisées",
+  audience: "Public visé",
+  tone: "Ton",
+  output_style: "Format de réponse",
+  welcome: "Message de bienvenue public",
+  suggestions: "Exemples de questions publics · un par ligne (8 max.)",
+  memory: "Échanges mémorisés (0 à 6)",
+  tasks: "Autoriser la création de contenus et les recommandations",
+  wa_number: "Numéro WhatsApp public avec indicatif, chiffres seuls",
+  chat_port: "Port du chat privé sur le PC",
   domain: "Domaine",
   language: "Langue",
   system_prompt: "Consigne système",
@@ -66,7 +76,8 @@ const labels = {
   threshold: "Similarité minimum",
   fallback: "Réponse hors périmètre",
   active: "Actif",
-  general_knowledge: "Autoriser la culture générale en complément des documents",
+  general_knowledge:
+    "Autoriser la culture générale en complément des documents",
   origins: "Origines HTTPS autorisées, une par ligne",
   backend: "Accélération",
   layers: "Couches GPU (−1 = auto)",
@@ -106,9 +117,32 @@ function fields(p, obj, keys) {
       arr = Array.isArray(v),
       area =
         arr ||
-        ["system_prompt", "fallback", "catalog", "description"].includes(k);
+        [
+          "system_prompt",
+          "fallback",
+          "catalog",
+          "description",
+          "mission",
+          "welcome",
+        ].includes(k);
     const l = el(grid, "label", labels[k], area ? "wide" : "");
     const choices = {
+      tone: [
+        "Professionnel",
+        "Chaleureux",
+        "Pédagogique",
+        "Convaincant",
+        "Formel",
+        "Concis",
+      ],
+      output_style: [
+        "Réponse directe",
+        "Plan d’action",
+        "Synthèse avec recommandations",
+        "Étapes détaillées",
+        "Texte prêt à publier",
+        "Questions de qualification",
+      ],
       backend: ["Auto", "CUDA", "Vulkan", "ROCm", "SYCL", "CPU"],
       route: ["", ...cfg.agents.map((a) => a.id)],
       model: [
@@ -167,8 +201,8 @@ const groups = [
     "IA & GPU",
     "models backend layers context model profiles embed engine concurrency oom paused",
   ],
-  ["WhatsApp", "token phone waba verify secret route graph"],
-  ["Web & tunnel", "port public cors proxy_ip"],
+  ["WhatsApp", "token phone wa_number waba verify secret route graph"],
+  ["Web & tunnel", "port chat_port public cors proxy_ip"],
   ["Widget", "rpm limit"],
   ["Système & données", "data models retention autostart catalog"],
 ];
@@ -263,9 +297,103 @@ function settings(p) {
 function profile(p) {
   const a = cfg.agents.find((a) => a.id === current) || cfg.default;
   el(p, "h1", a.name);
-  const box = el(p, "section"),
-    read = fields(box, a, Object.keys(cfg.default)),
-    r = el(box, "div", "", "row");
+  const presets = {
+    "Commercial & marketing": {
+      domain: "Vente, publicité, marketing et croissance",
+      mission:
+        "Qualifier les prospects, analyser les besoins et concevoir des campagnes. Proposer des messages commerciaux et un plan de croissance avec indicateurs de suivi. Ne pas promettre de résultats.",
+      audience: "Prospects et clients",
+      tone: "Convaincant",
+      output_style: "Synthèse avec recommandations",
+      welcome: "Bonjour ! Quel produit ou service souhaitez-vous développer ?",
+      suggestions: [
+        "Propose une campagne pour un nouveau produit",
+        "Rédige un message de prospection",
+        "Prépare un plan de croissance sur 90 jours",
+      ],
+    },
+    "Support client": {
+      domain: "Assistance et service après-vente",
+      mission:
+        "Clarifier le problème, proposer les étapes documentées, puis orienter vers le service compétent si nécessaire.",
+      audience: "Clients",
+      tone: "Chaleureux",
+      output_style: "Étapes détaillées",
+      welcome: "Bonjour, comment puis-je vous aider ?",
+      suggestions: [
+        "Comment obtenir de l’aide ?",
+        "Quelles sont les étapes de prise en charge ?",
+      ],
+    },
+    Formation: {
+      domain: "Formation et pédagogie",
+      mission:
+        "Expliquer les concepts selon le niveau de l’apprenant et proposer des exercices avec correction.",
+      audience: "Apprenants",
+      tone: "Pédagogique",
+      output_style: "Étapes détaillées",
+      welcome: "Bonjour ! Quel sujet voulez-vous explorer ?",
+      suggestions: [
+        "Prépare un quiz de révision",
+        "Résume les notions essentielles",
+      ],
+    },
+  };
+  const bar = el(p, "div", "", "row");
+  el(bar, "b", "Profils de départ");
+  const box = el(p, "section");
+  let read;
+  function setup(obj) {
+    box.replaceChildren();
+    const basic = [
+      "name",
+      "domain",
+      "description",
+      "active",
+      "mission",
+      "audience",
+      "tone",
+      "output_style",
+      "tasks",
+      "system_prompt",
+    ];
+    el(box, "h2", "Spécialisation");
+    const base = fields(box, obj, basic);
+    el(box, "h2", "Accueil et dialogue");
+    const talk = [
+      "welcome",
+      "suggestions",
+      "memory",
+      "language",
+      "general_knowledge",
+      "fallback",
+    ];
+    const dialogue = fields(box, obj, talk);
+    const adv = el(box, "details");
+    el(adv, "summary", "Paramètres du modèle, recherche et domaines autorisés");
+    const other = fields(
+      adv,
+      obj,
+      Object.keys(cfg.default).filter((k) => ![...basic, ...talk].includes(k)),
+    );
+    read = () => ({ ...base(), ...dialogue(), ...other() });
+  }
+  setup(a);
+  for (const [k, v] of Object.entries(presets))
+    btn(bar, k, () => {
+      const support = k === "Support client";
+      setup({
+        ...read(),
+        ...v,
+        ...(!a.id ? { name: k } : {}),
+        tasks: !support,
+        general_knowledge: !support,
+        max_tokens: 384,
+        temperature: support ? 0.1 : 0.35,
+      });
+      notify("Profil appliqué. Vérifiez les paramètres puis enregistrez.");
+    });
+  const r = el(p, "div", "", "row");
   async function persist(copy) {
     const values = read();
     if (copy) values.name += " (copie)";
@@ -289,6 +417,67 @@ function profile(p) {
       }
     },
     "danger",
+  );
+  const access = el(p, "section");
+  el(access, "h2", "Accès à cet agent");
+  const local = el(access, "a", "Ouvrir le chat sur ce PC");
+  local.href =
+    "http://127.0.0.1:" + cfg.settings.chat_port + "/chat#agent=" + a.id;
+  local.target = "_blank";
+  local.rel = "noreferrer";
+  el(
+    access,
+    "p",
+    "Toute personne disposant d’un lien peut interroger cet agent. Partagez uniquement les documents destinés à ce public.",
+  );
+  for (const channel of ["web", "wa"]) {
+    const code = a.links?.[channel],
+      row = el(access, "div", "", "row");
+    el(row, "b", channel === "web" ? "Lien web" : "Lien WhatsApp");
+    const url =
+      channel === "web"
+        ? cfg.settings.public
+          ? cfg.settings.public.replace(/\/$/, "") + "/chat#link=" + code
+          : ""
+        : cfg.settings.wa_number
+          ? "https://wa.me/" +
+            cfg.settings.wa_number +
+            "?text=" +
+            encodeURIComponent("Agent:" + code)
+          : "";
+    if (code && url) {
+      btn(row, "Copier le lien", async () => {
+        await navigator.clipboard.writeText(url);
+        notify("Lien copié");
+      });
+      const link = el(row, "a", "Ouvrir");
+      link.href = url;
+      link.target = "_blank";
+      link.rel = "noreferrer";
+    }
+    if (!url)
+      el(
+        row,
+        "small",
+        channel === "web"
+          ? "Renseignez l’URL HTTPS dans Web & tunnel."
+          : "Renseignez le numéro public et les identifiants Meta dans WhatsApp.",
+      );
+    for (const revoke of code ? [false, true] : [false])
+      btn(
+        row,
+        revoke ? "Révoquer" : code ? "Renouveler" : "Créer le lien",
+        async () => {
+          if (code && !confirm("Invalider l’ancien lien ?")) return;
+          await api("/share/" + a.id + "/" + channel + "?revoke=" + revoke, {});
+          await refresh();
+        },
+      );
+  }
+  el(
+    access,
+    "small",
+    "WhatsApp · Le client envoie le message prérempli. Le numéro retient l’agent pendant 24 h après le dernier message. /reset revient à l’agent par défaut.",
   );
   const docs = el(p, "section");
   el(docs, "h2", "Documents");
@@ -314,6 +503,27 @@ function profile(p) {
     },
     "primary",
   );
+  el(docs, "h3", "Pages web");
+  const urls = el(docs, "textarea");
+  urls.placeholder = "Une URL HTTPS par ligne — uniquement des pages publiques";
+  btn(docs, "Importer les pages", async () => {
+    const failed = [];
+    for (const url of new Set(
+      urls.value
+        .split("\n")
+        .map((x) => x.trim())
+        .filter(Boolean),
+    )) {
+      try {
+        await api("/page/" + a.id, { url });
+      } catch (e) {
+        failed.push(url);
+        notify(e.message);
+      }
+    }
+    urls.value = failed.join("\n");
+    await poll();
+  });
   el(docs, "div").id = "docs";
   const test = el(p, "section");
   el(test, "h2", "Bac à sable");
@@ -331,8 +541,10 @@ function profile(p) {
         res.textContent = x.text;
         details.hidden = !x.hits.length;
         excerpts.textContent = x.hits
-            .map(h => h.score + " · " + h.name + " · " + h.section + "\n" + h.body)
-            .join("\n\n");
+          .map(
+            (h) => h.score + " · " + h.name + " · " + h.section + "\n" + h.body,
+          )
+          .join("\n\n");
       } catch (e) {
         res.textContent = e.message;
       }
@@ -450,25 +662,35 @@ function paint(data) {
       const r = el(
         $("docs"),
         "div",
-        d.name + " · " + d.state + " · " + d.count + " passages " + d.error,
+        (d.url || d.name) +
+          " · " +
+          d.state +
+          " · " +
+          d.count +
+          " passages " +
+          d.error,
         "entry",
       );
       for (const del of [false, true])
-        btn(r, del ? "Supprimer" : "Réindexer", async () => {
-          if (del && !confirm("Supprimer le document ?")) return;
-          await api(
-            "/doc/" +
-              d.agent_id +
-              "/" +
-              d.id +
-              "?delete=" +
-              del +
-              "&ocr=" +
-              ($("ocr").checked || !!d.ocr),
-            {},
-          );
-          await poll();
-        });
+        btn(
+          r,
+          del ? "Supprimer" : d.url ? "Actualiser la page" : "Réindexer",
+          async () => {
+            if (del && !confirm("Supprimer le document ?")) return;
+            await api(
+              "/doc/" +
+                d.agent_id +
+                "/" +
+                d.id +
+                "?delete=" +
+                del +
+                "&ocr=" +
+                ($("ocr").checked || !!d.ocr),
+              {},
+            );
+            await poll();
+          },
+        );
     }
   }
 }

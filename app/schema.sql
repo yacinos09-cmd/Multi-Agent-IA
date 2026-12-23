@@ -7,3 +7,6 @@ CREATE TABLE IF NOT EXISTS chunks(agent_id TEXT NOT NULL,doc_id TEXT NOT NULL,se
  PRIMARY KEY(agent_id,doc_id,seq), FOREIGN KEY(agent_id,doc_id) REFERENCES documents(agent_id,id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS messages(id TEXT PRIMARY KEY,agent_id TEXT REFERENCES agents ON DELETE SET NULL,payload BLOB,state TEXT,ts INTEGER DEFAULT(unixepoch()));
 CREATE TABLE IF NOT EXISTS events(ts INTEGER DEFAULT(unixepoch()),kind TEXT,detail TEXT);
+CREATE TABLE IF NOT EXISTS pages(doc_id TEXT PRIMARY KEY REFERENCES documents(id) ON DELETE CASCADE, url TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS links(agent_id TEXT REFERENCES agents(id) ON DELETE CASCADE, channel TEXT CHECK(channel IN ('web','wa')), token TEXT UNIQUE NOT NULL, PRIMARY KEY(agent_id,channel));
+CREATE TABLE IF NOT EXISTS wa_sessions(peer TEXT PRIMARY KEY, token TEXT REFERENCES links(token) ON DELETE CASCADE, ts INTEGER NOT NULL, context BLOB);

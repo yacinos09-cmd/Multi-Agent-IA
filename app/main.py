@@ -1,6 +1,6 @@
 """Deux applications ASGI indépendantes. Le jeton d'administration reste local."""
 
-import os, sys, secrets, threading, subprocess, json, socket, time, webbrowser, traceback, zipfile, sqlite3
+import os, sys, secrets, threading, subprocess, socket, time, webbrowser, traceback, zipfile, sqlite3
 from pathlib import Path
 from urllib.parse import urlsplit
 from contextlib import closing
@@ -8,7 +8,7 @@ import httpx, uvicorn
 from fastapi import FastAPI, Request, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-import channels, ingest
+import channels, ingest, pages
 from db import (
     APP,
     DATA,
@@ -87,7 +87,7 @@ def state():
             docs=[
                 dict(r)
                 for r in c.execute(
-                    "select d.*, (select count(*) from chunks where doc_id=d.id and agent_id=d.agent_id) as count from documents d"
+                    "select d.*, (select url from pages where doc_id=d.id) as url, (select count(*) from chunks where doc_id=d.id and agent_id=d.agent_id) as count from documents d"
                 )
             ],
         )
@@ -107,6 +107,12 @@ def config():
                 dict(
                     id=r["id"],
                     widget=r["widget"],
+                    links=dict(
+                        c.execute(
+                            "select channel,token from links where agent_id=?",
+                            (r["id"],),
+                        ).fetchall()
+                    ),
                     **Agent.model_validate_json(r["config"]).model_dump(),
                 )
                 for r in c.execute("select * from agents")
@@ -134,7 +140,10 @@ def update(s: Settings):
     for k in secrets_list:
         if getattr(s, k) == "••••••":
             setattr(s, k, getattr(old, k))
-    port(s)
+    if s.chat_port in (s.port, port(s), port(s) + 1):
+        raise ValueError(
+            "Choisissez des ports différents pour le chat, le tunnel et le moteur"
+        )
     https(s.graph)
     if s.public:
         https(s.public)
@@ -211,6 +220,41 @@ def rotate(aid: str, revoke: bool = False):
         )
 
 
+@admin.post("/share/{aid}/{channel}")
+def share(aid: str, channel: str, revoke: bool = False):
+    agent(aid)
+    if channel not in ("web", "wa"):
+        raise ValueError("Canal inconnu")
+    with db() as c:
+        c.execute("delete from links where agent_id=? and channel=?", (aid, channel))
+        if not revoke:
+            c.execute(
+                "insert into links values(?,?,?)",
+                (aid, channel, secrets.token_urlsafe(24)),
+            )
+
+
+@admin.post("/page/{aid}")
+def page(aid: str, body: dict):
+    agent(aid)
+    url = body.get("url", "").strip()
+    label, text = pages.snapshot(url)
+    did = uid()
+    path = DOC / (did + ".txt")
+    try:
+        path.write_text(text, encoding="utf8")
+        with db() as c:
+            c.execute(
+                "insert into documents(id,agent_id,name,ocr,state) values(?,?,?,0,'queued')",
+                (did, aid, label + ".txt"),
+            )
+            c.execute("insert into pages values(?,?)", (did, url))
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+    return did
+
+
 @admin.post("/upload/{aid}")
 def upload(aid: str, file: UploadFile, ocr: bool = False):
     agent(aid)
@@ -245,6 +289,15 @@ def doc(aid: str, did: str, delete: bool = False, ocr: bool = False):
         ).fetchone()
         if not r:
             raise ValueError("Fichier absent")
+        page_row = c.execute("select url from pages where doc_id=?", (did,)).fetchone()
+        if page_row and not delete:
+            _, text = pages.snapshot(page_row[0])
+            if r["state"] == "running":
+                raise ValueError("Indexation en cours")
+            path = ingest.path_for(r)
+            temp = path.with_suffix("." + uid() + ".tmp")
+            temp.write_text(text, encoding="utf8")
+            temp.replace(path)
         if delete:
             c.execute("delete from documents where id=? and agent_id=?", (did, aid))
         else:
@@ -386,14 +439,18 @@ def run() -> None:
 
     ui = server(admin, 0)
     web = server(channels.api, s.port)
+    chat_server = server(channels.local, s.chat_port)
+    spawn(chat_server.run)
     spawn(ui.run, [sock])
     spawn(web.run)
     for _ in range(100):
-        if ui.started and web.started:
+        if ui.started and web.started and chat_server.started:
             break
         time.sleep(0.05)
     if not ui.started:
         raise RuntimeError("Administration inaccessible")
+    if not chat_server.started:
+        event("erreur", "Port de discussion locale indisponible")
     if not web.started:
         event("erreur", "Port public indisponible")
     if "--background" not in sys.argv:
@@ -411,7 +468,7 @@ def run() -> None:
         while not stop.wait(1):
             pass
     finally:
-        ui.should_exit = web.should_exit = True
+        ui.should_exit = web.should_exit = chat_server.should_exit = True
         engine.stop()
         session.unlink(missing_ok=True)
 

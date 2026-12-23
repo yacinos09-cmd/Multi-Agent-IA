@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Studio IA · Discussion</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #152e3b;
+        background: #f8faf9;
+        font:
+          16px/1.55 "Segoe UI",
+          system-ui,
+          sans-serif;
+        display: flex;
+        height: 100vh;
+        height: 100dvh;
+      }
+      button,
+      textarea,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 15px;
+        background: #edf3f1;
+      }
+      button:hover {
+        filter: brightness(0.95);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      aside {
+        width: min(304px, 88vw);
+        padding: 25px 18px;
+        background: #132f37;
+        color: white;
+        display: flex;
+        gap: 15px;
+        flex-direction: column;
+        overflow: auto;
+      }
+      aside strong {
+        font-size: 21px;
+        letter-spacing: -0.6px;
+      }
+      aside b {
+        color: #73e1bf;
+      }
+      aside button,
+      aside select {
+        background: #24434b;
+        width: 100%;
+        text-align: left;
+      }
+      aside select {
+        font-size: 14px;
+      }
+      aside small {
+        color: #b4cfce;
+        font-size: 13px;
+      }
+      aside #new {
+        color: #133239;
+        background: #91ebcd;
+        font-weight: 600;
+      }
+      #threads {
+        flex: 1;
+        overflow: auto;
+      }
+      #threads button {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        background: transparent;
+        font-size: 14px;
+      }
+      #threads .active {
+        background: #315058;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+        flex: 1;
+      }
+      header {
+        padding: 16px 4%;
+        border-bottom: 1px solid #dce7e5;
+        background: #fff;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+      }
+      header small {
+        margin-left: auto;
+        color: #47726a;
+      }
+      #feed {
+        overflow-y: auto;
+        flex: 1;
+        padding: 26px max(5%, (100% - 760px)/2);
+      }
+      #intro {
+        padding: 7vh 0 2vh;
+      }
+      h1 {
+        font-size: clamp(25px, 3vw, 38px);
+        line-height: 1.2;
+        letter-spacing: -0.04em;
+        margin: 18px 0;
+      }
+      #intro button {
+        background: white;
+        border: 1px solid #cfdedc;
+        margin: 4px 7px 4px 0;
+        text-align: left;
+      }
+      #intro p {
+        color: #5b7079;
+        white-space: pre-wrap;
+      }
+      .mark {
+        display: inline-grid;
+        place-items: center;
+        width: 50px;
+        height: 50px;
+        background: #066a59;
+        color: white;
+        border-radius: 17px;
+        font-size: 26px;
+      }
+      article {
+        margin: 16px 0 26px;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      article small {
+        display: block;
+        color: #00735c;
+        font-weight: 650;
+        margin-bottom: 5px;
+      }
+      article.me {
+        background: #e0f4ed;
+        padding: 12px 18px;
+        max-width: 85%;
+        border-radius: 18px 18px 3px 18px;
+        margin-left: auto;
+        width: fit-content;
+      }
+      form {
+        width: min(92%, 780px);
+        margin: 12px auto;
+        display: flex;
+        align-items: end;
+        background: white;
+        border: 1px solid #c6d9d3;
+        box-shadow: 0 5px 24px #173f3310;
+        border-radius: 20px;
+        padding: 10px;
+        gap: 10px;
+      }
+      textarea {
+        padding: 10px;
+        border: 0;
+        resize: vertical;
+        flex: 1;
+        min-width: 0;
+        max-height: 25vh;
+        background: none;
+      }
+      form button {
+        background: #006b59;
+        color: white;
+      }
+      footer {
+        color: #627775;
+        text-align: center;
+        padding: 0 10px 12px;
+        font-size: 12px;
+      }
+      #menu {
+        display: none;
+      }
+      #error {
+        color: #99310e;
+        margin: auto;
+        text-align: center;
+      }
+      @media (max-width: 760px) {
+        #menu {
+          display: block;
+        }
+        aside {
+          display: none;
+          position: fixed;
+          inset: 0 auto 0 0;
+          z-index: 2;
+          box-shadow: 0 0 0 100vw #10252b66;
+        }
+        aside.open {
+          display: flex;
+        }
+        header small {
+          display: none;
+        }
+        #intro {
+          padding-top: 2vh;
+        }
+        form button {
+          padding: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside>
+      <strong><b>◈</b> Studio IA</strong><label for="agents">Assistant</label
+      ><select id="agents"></select
+      ><button id="new">＋ Nouvelle discussion</button
+      ><small>DISCUSSIONS RÉCENTES</small>
+      <div id="threads"></div>
+      <small
+        >Historique enregistré sur ce navigateur. Pensez à l’effacer sur un
+        poste partagé.</small
+      ><button id="clear">Effacer l’historique</button>
+    </aside>
+    <main>
+      <header>
+        <button id="menu" aria-label="Menu">☰</button
+        ><strong id="name">Discussion</strong><small>◉ Modèle local</small>
+      </header>
+      <div id="feed" aria-live="polite"></div>
+      <div id="error" role="alert"></div>
+      <form>
+        <textarea
+          rows="2"
+          maxlength="5000"
+          placeholder="Écrivez votre message…"
+          aria-label="Message"
+          required
+        ></textarea
+        ><button id="send" disabled>Envoyer</button>
+      </form>
+      <footer>
+        Les réponses peuvent contenir des erreurs. Vérifiez les informations
+        importantes.
+      </footer>
+    </main>
+    <script src="/chat.js"></script>
+  </body>
+</html>

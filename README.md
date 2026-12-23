@@ -1,6 +1,16 @@
-# Studio IA 1.1 · Windows 11 x64
+# Studio IA 1.2 · Windows 11 x64
 
 Version pilote pour un compte Windows. Les modèles sont exécutés sur le PC. Les canaux publics transmettent les questions et les réponses au navigateur ou à Meta. Ne publier que des documents destinés aux visiteurs de chaque canal.
+
+## Créer son premier agent commercial
+
+1. Avant la mise à jour, créer une sauvegarde depuis Système & données, arrêter le serveur et installer dans le même dossier. Les tables supplémentaires sont créées au démarrage. Les choix enregistrés et les index existants sont conservés.
+2. Dans **Créer un agent**, cliquer sur **Commercial & marketing**, **Support client** ou **Formation** pour préremplir la fiche. Chaque profil se modifie avant enregistrement. Sur un agent existant, un profil remplace certains champs du formulaire. Vérifier la mission, le public, la consigne, le ton, le format, les questions suggérées et le nombre d’échanges mémorisés.
+3. Pour un agent commercial, décrire le secteur, l’offre, les règles de prix et le public visé. Importer ensemble plusieurs PDF, DOCX ou autres fichiers puis une page HTTPS par ligne. Les contenus web publics sont copiés à l’import et relus avec **Actualiser la page**. Une URL importe une seule page HTML statique de 4 Mo maximum. Pas de connexion, d’exécution JavaScript ni d’exploration des liens. Importer les PDF comme fichiers. Éviter les URL signées, privées ou contenant des secrets.
+4. Tester par exemple « Propose une campagne pour un nouveau produit », puis « Adapte cette campagne à un public étudiant ». La création de contenus autorise des idées sans source documentaire. Pour une politique documentaire stricte, désactiver la création de contenus et la culture générale. Ne pas prendre une suggestion pour un tarif, une promesse commerciale ou un engagement contractuel. L’assistant prépare du texte et ne publie aucune campagne.
+5. **Ouvrir le chat sur ce PC** donne accès aux agents actifs sans clé API, par défaut sur http://127.0.0.1:8766/chat. Ce port est destiné au seul PC, accessible aux autres utilisateurs locaux. Ne jamais le publier. Le navigateur conserve localement jusqu’à 20 discussions de 80 messages par agent et lien. La mémoire envoyée au moteur est limitée à 0–6 échanges récents, raccourcis selon la fenêtre disponible. Les réponses validées sont découpées en événements SSE. Effacer les conversations sur les postes partagés.
+6. **Lien web** crée un accès révocable limité à l’agent sélectionné. Enregistrer dans Web & tunnel une origine publique HTTPS dédiée, servie à la racine et dirigée vers le seul port public (8765 par défaut). Copier le lien complet, y compris son fragment. Utilisable sur mobile via HTTPS. Les clés de widget sont indépendantes. Toute personne disposant du lien peut consulter les réponses de l’agent. Aucun contrôle d’identité individuel. Pour un contenu privé, ajouter une authentification en amont.
+7. **Lien WhatsApp** génère un lien wa.me avec message prérempli. Dans WhatsApp, renseigner le numéro international en chiffres seuls, distinct du Phone Number ID, puis configurer Meta et le webhook. Le client envoie le message Agent prérempli sans le modifier. Une seule conversation WhatsApp par numéro, le dernier lien envoyé choisit le service. La session est propre à l’expéditeur et expire après 24 h d’inactivité. Envoyer /reset pour revenir à l’agent par défaut. Après expiration ou révocation, les messages sans code vont à l’agent par défaut s’il est configuré. Réserver ce rôle à un agent d’accueil public.
 
 ## Architecture et arborescence
 
@@ -18,6 +28,9 @@ app/
   catalog.json      URL publiques, empreintes et tailles
   rag.py            recherche cosinus et validation des preuves
   ingest.py         file d’indexation et extraction
+  pages.py          import des pages HTML publiques
+  chat.html         discussion privée et partagée
+  chat.js           historique et flux SSE
   channels.py       HTTP public et file de livraison
   admin.html        page de la console
   admin.js          commandes et contrôles
@@ -53,6 +66,9 @@ Le DDL exécutable se trouve dans [app/schema.sql](app/schema.sql). Une seule in
 | agents | id, config, widget | Configuration par agent et clé de publication révocable unique |
 | documents | id, agent_id, name, ocr, state, error | Suppression en cascade depuis agents |
 | chunks | agent_id, doc_id, seq, section, body, embedding, vector | Clé composée, référence au couple agent et document, SHA du modèle et vecteur float32 normalisé |
+| pages | doc_id, url | Origine du texte web |
+| links | agent_id, channel, token | Liens web et WhatsApp révocables |
+| wa_sessions | peer, token, ts, context | Session par expéditeur pour le numéro partagé |
 | messages | id, agent_id, payload, state, ts | Une ligne par identifiant Meta, contenu DPAPI effacé après traitement |
 | events | ts, kind, detail | Journal structuré, expiration horaire suivant la rétention réglée |
 
@@ -65,7 +81,7 @@ La recherche filtre d'abord l'agent et la version d'embedding en SQL. NumPy calc
 - Les salutations courantes sont locales et immédiates. Pour une question documentaire, le modèle sélectionne au plus deux passages, puis rédige une réponse. Le serveur ajoute les références vérifiées. Les passages bruts restent accessibles dans le volet d’inspection de la console. La reformulation peut être inexacte malgré des citations valides.
 - L’option **Autoriser la culture générale** est activée par défaut, y compris sur les anciens agents. Sans preuve pertinente, les réponses générales portent la mention « Culture générale · IA locale ». Elles ne sont pas vérifiées en ligne. Le filtrage des questions internes est heuristique. Pour une politique strictement documentaire, décocher cette option et enregistrer. Les salutations restent disponibles. La consigne par défaut de la version 1.0 est remplacée à la lecture. Les consignes personnalisées restent inchangées.
 - Le catalogue est une source de confiance pour les exécutables. Vérifier les empreintes indépendamment avant tout changement. SHA-256 est contrôlé avant installation et les téléchargements interrompus reprennent par requête Range si le serveur le permet. Les pilotes restent à fournir par Windows ou le constructeur.
-- DPAPI protège la configuration et le contenu des messages en attente. Les documents, les vecteurs, les prompts, les sauvegardes et les journaux techniques peuvent contenir des données en clair. Utiliser un compte dédié, un disque chiffré et des permissions NTFS privées. Le journal des événements expire, le fichier de diagnostic du moteur est à surveiller séparément. Les identifiants de déduplication sont conservés. Les messages et réponses ne font pas l'objet d'un historique conversationnel.
+- DPAPI protège la configuration et le contenu des messages en attente. Les documents, les vecteurs, les prompts, les sauvegardes et les journaux techniques peuvent contenir des données en clair. Utiliser un compte dédié, un disque chiffré et des permissions NTFS privées. Le journal des événements expire, le fichier de diagnostic du moteur est à surveiller séparément. Les identifiants de déduplication sont conservés. Le chat garde son historique dans le navigateur. Le contexte WhatsApp des liens est chiffré par DPAPI dans wa_sessions.
 - Le moteur écoute uniquement sur la boucle locale avec une clé de processus. Les téléchargements de composants nécessitent Internet. L’inférence fonctionne ensuite hors ligne. WhatsApp, le tunnel et les tests externes nécessitent Internet.
 - Les dépendances tierces, notamment PyMuPDF et les poids Qwen, ont leurs propres conditions de licence. Examiner ces conditions, les mises à jour de sécurité et la signature de code avant redistribution. L’installateur produit par ce dépôt est non signé.
 
@@ -91,7 +107,7 @@ DXGI estime le budget disponible par processus. Une carte NVIDIA unique peut fou
 - Le bouton **Copier la configuration Caddy** génère un bloc pour un proxy Caddy local à partir de l’origine HTTPS enregistrée. Configurer un tunnel ou reverse proxy HTTPS vers la cible locale indiquée par **Web & tunnel**. Renseigner son URL publique sans barre finale. Désactiver la mise en tampon des réponses SSE et prévoir un délai adapté à l'inférence CPU. Tester GET /health. La terminaison TLS et le DNS sont gérés par l'opérateur.
 - Pour distinguer les visiteurs derrière un proxy, faire remplacer X-Real-IP par celui-ci avec l'IP réelle et activer la confiance dans cet en-tête uniquement si le proxy local en garantit la provenance. Par défaut la limite porte sur l'adresse de connexion directe.
 - Activer les widgets. Sur la fiche agent, enregistrer les origines HTTPS exactes, une par ligne, sans chemin ni barre finale. Générer une clé et copier le script dans le site. Le widget POSTe sur /chat/{clé}. Les événements SSE découpent uniquement la réponse validée, une fois la sélection terminée. Vérifier le blocage depuis une autre origine et tester la révocation.
-- Configurer les deux identifiants Meta, le jeton d'accès, le secret d'application, le jeton de vérification et l'agent. Une ligne WhatsApp par profil. Enregistrer puis tester la connexion. Le bouton de test du webhook envoie le jeton de vérification à l'URL publique configurée. Vérifier cette URL auparavant.
+- Configurer les deux identifiants Meta, le jeton d'accès, le secret d'application, le jeton de vérification et l'agent. Une ligne WhatsApp par profil, partagée entre les agents. Enregistrer puis tester la connexion. Le bouton de test du webhook envoie le jeton de vérification à l'URL publique configurée. Vérifier cette URL auparavant.
 - Dans Meta, déclarer le chemin /webhook avec le même jeton et souscrire aux messages. GET vérifie le challenge. POST valide le HMAC SHA-256 du corps brut et filtre le compte et le numéro. Les textes seuls sont traités. L'accusé 200 suit l'enregistrement durable. La file prépare la réponse et appelle Graph. Un envoi interrompu à l'état sending devient uncertain au redémarrage. Contrôler ce cas manuellement pour éviter un double envoi.
 - Sauvegarder sous **Système & données**. Suspendre les modifications pendant l'export. Pour restaurer, arrêter le serveur, conserver une copie de l'ancien dossier, extraire la base et documents dans un dossier vide puis ajuster location.txt avec le chemin absolu UTF-8 sous le même compte et sur le même poste. Ne pas restaurer une file ancienne sans examiner les envois en attente. Le changement de dossier dans l'interface ouvre un profil vide. Les poids restent séparés. Une désinstallation conserve les données et les modèles.
 
@@ -105,6 +121,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\python.exe -m unittest discover -s tests -v
 node --check app/admin.js
 node --check app/widget.js
+node --check app/chat.js
 .venv\Scripts\python.exe build/build.py
 app\runtime\python.exe app\main.py --check
 Get-FileHash .\Studio-Setup.exe -Algorithm SHA256
@@ -113,6 +130,8 @@ Get-FileHash .\Studio-Setup.exe -Algorithm SHA256
 | Étape | Chemins | Vérification depuis la racine avec l'environnement actif |
 | --- | --- | --- |
 | 1 | app/main.py, app/db.py, app/schema.sql, app/hardware.py, app/rag.py | python -m unittest discover -s tests -v puis python app/main.py --check sur Windows |
+| 2 | app/pages.py | python -m unittest discover -s tests -k html_sources |
+| 3 | app/chat.html, app/chat.js | node --check app/chat.js et python -m unittest discover -s tests -k links |
 | 2 | app/ingest.py | python -m unittest discover -s tests -k extract puis répéter avec -k isolation |
 | 3 | app/channels.py, app/widget.js | python -m unittest discover -s tests -k webhook puis -k widget et node --check app/widget.js |
 | 4 | app/admin.html, app/admin.js | node --check app/admin.js puis python app/main.py et créer un agent dans la console |

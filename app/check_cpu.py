@@ -67,6 +67,22 @@ def test(root: Path) -> None:
             assert not ask("Bonjour, quels sont vos tarifs ?")["sources"]
             general = ask("Quelle est la capitale de la France ?")
             assert "Paris" in general["text"] and not general["sources"]
+            post("/share/" + aid + "/web")
+            code = client.get("/config").json()["agents"][0]["links"]["web"]
+            for channel in (opts["chat_port"], opts["port"]):
+                with httpx.Client(
+                    base_url=f"http://127.0.0.1:{channel}",
+                    trust_env=False,
+                    headers={"X-Studio": "chat", "X-Link": code},
+                ) as chat:
+                    assert (
+                        chat.get("/chat").is_success and chat.get("/chat.js").is_success
+                    )
+                    assert chat.get("/directory").json()[0]["id"] == aid
+                    assert (
+                        "Bonjour"
+                        in chat.post("/talk/" + aid, json={"message": "Bonjour"}).text
+                    )
             did = post(
                 "/upload/" + aid,
                 files={
@@ -97,6 +113,17 @@ def test(root: Path) -> None:
                 and "17" not in result["text"]
                 and result["sources"][0]["name"] == "guide.txt"
             )
+            post(
+                "/agent?aid=" + aid,
+                json={
+                    "name": "Commercial",
+                    "tasks": True,
+                    "mission": "Rédiger des publicités pour une librairie",
+                    "temperature": 0.1,
+                },
+            )
+            copy = ask("Rédige un slogan très court pour une librairie de quartier.")
+            assert copy["text"] and "Je ne trouve pas" not in copy["text"]
             post("/action/quit")
             p.wait(25)
     finally:
