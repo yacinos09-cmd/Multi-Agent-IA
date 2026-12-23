@@ -57,12 +57,22 @@ def test(root: Path) -> None:
             aid = post(
                 "/agent", json={"name": "Accueil", "temperature": 0, "threshold": 0.1}
             )
+
+            def ask(question):
+                result = post("/ask/" + aid, json={"message": question})
+                print("Essai", ascii(result["text"]))
+                return result
+
+            assert "Bonjour" in ask("Bonjour !")["text"]
+            assert not ask("Bonjour, quels sont vos tarifs ?")["sources"]
+            general = ask("Quelle est la capitale de la France ?")
+            assert "Paris" in general["text"] and not general["sources"]
             did = post(
                 "/upload/" + aid,
                 files={
                     "file": (
                         "guide.txt",
-                        "La bibliothèque ouvre à 9 heures le lundi.".encode(),
+                        "Horaires de la bibliothèque. Lundi : ouverture à 9 heures. Samedi : fermeture à 17 heures.".encode(),
                     )
                 },
             )
@@ -83,7 +93,8 @@ def test(root: Path) -> None:
             )
             print("Réponse CPU", result)
             assert (
-                "9 heures" in result["text"]
+                "9" in result["text"]
+                and "17" not in result["text"]
                 and result["sources"][0]["name"] == "guide.txt"
             )
             post("/action/quit")

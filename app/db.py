@@ -4,7 +4,7 @@ import os, sqlite3, json, ctypes as ct, secrets
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal, Iterator
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, field_validator
 
 APP = Path(__file__).resolve().parent
 ROOT = Path(os.getenv("STUDIO_ROOT", APP.parent))
@@ -24,11 +24,22 @@ class Agent(BaseModel):
     description: str = ""
     domain: str = ""
     language: str = "fr"
-    system_prompt: str = (
-        "Sélectionne uniquement les passages répondant directement à la question."
-    )
+    general_knowledge: bool = True
+    system_prompt: str = "Réponds naturellement, avec clarté et bienveillance."
+
+    @field_validator("system_prompt")
+    @classmethod
+    def upgrade_default(cls, value: str) -> str:
+        # Seule la consigne livrée en version 1.0 est remplacée.
+        if (
+            value
+            == "Sélectionne uniquement les passages répondant directement à la question."
+        ):
+            return cls.model_fields["system_prompt"].default
+        return value
+
     temperature: float = Field(0.1, ge=0, le=2)
-    max_tokens: int = Field(96, ge=8, le=1024)
+    max_tokens: int = Field(192, ge=8, le=1024)
     top_k: int = Field(4, ge=1, le=16)
     threshold: float = Field(0.52, ge=0, le=1)
     fallback: str = Field(

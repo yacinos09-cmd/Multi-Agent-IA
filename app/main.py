@@ -104,7 +104,11 @@ def config():
             settings=opts,
             default=Agent(name="Nouvel agent").model_dump(),
             agents=[
-                dict(id=r["id"], widget=r["widget"], **json.loads(r["config"]))
+                dict(
+                    id=r["id"],
+                    widget=r["widget"],
+                    **Agent.model_validate_json(r["config"]).model_dump(),
+                )
                 for r in c.execute("select * from agents")
             ],
         )

@@ -66,6 +66,7 @@ const labels = {
   threshold: "Similarité minimum",
   fallback: "Réponse hors périmètre",
   active: "Actif",
+  general_knowledge: "Autoriser la culture générale en complément des documents",
   origins: "Origines HTTPS autorisées, une par ligne",
   backend: "Accélération",
   layers: "Couches GPU (−1 = auto)",
@@ -322,17 +323,15 @@ function profile(p) {
     test,
     "Interroger",
     async () => {
-      res.textContent = "Recherche…";
+      details.hidden = true;
+      details.open = false;
+      res.textContent = "Je prépare ma réponse…";
       try {
         let x = await api("/ask/" + a.id, { message: q.value });
-        res.textContent =
-          x.text +
-          "\n\nPassages récupérés\n" +
-          x.hits
-            .map(
-              (h) =>
-                h.score + " · " + h.name + " · " + h.section + "\n" + h.body,
-            )
+        res.textContent = x.text;
+        details.hidden = !x.hits.length;
+        excerpts.textContent = x.hits
+            .map(h => h.score + " · " + h.name + " · " + h.section + "\n" + h.body)
             .join("\n\n");
       } catch (e) {
         res.textContent = e.message;
@@ -340,7 +339,12 @@ function profile(p) {
     },
     "primary",
   );
-  const res = el(test, "pre");
+  const res = el(test, "div");
+  res.style.whiteSpace = "pre-wrap";
+  const details = el(test, "details");
+  details.hidden = true;
+  el(details, "summary", "Inspecter les passages récupérés");
+  const excerpts = el(details, "pre");
   const w = el(p, "section");
   el(w, "h2", "Intégration web");
   const row = el(w, "div", "", "row");

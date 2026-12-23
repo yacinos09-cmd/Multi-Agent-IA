@@ -95,7 +95,14 @@ class Studio(unittest.TestCase):
                 return_value={"choices": [{"message": {"content": "[1]"}}]},
             ) as llm,
         ):
+            llm.side_effect = [
+                {"choices": [{"message": {"content": "[1]"}}]},
+                {"choices": [{"message": {"content": "Il s’agit d’Alpha."}}]},
+            ]
             r = rag.answer(self.a, "test")
+            self.assertNotIn("Extrait Alpha", r["text"])
+            self.assertNotIn("grammar", llm.call_args.args[1])
+            llm.side_effect = None
             self.assertIn("Alpha", r["text"])
             self.assertNotIn("Beta", str(r))
             self.assertEqual(r["sources"][0]["section"], "§ 1")
@@ -112,6 +119,55 @@ class Studio(unittest.TestCase):
             main.doc(self.a, did, True)
             self.assertFalse(rag.answer(self.a, "test")["hits"])
             self.assertTrue(rag.answer(self.b, "test")["hits"])
+
+    def test_social(self):
+        with patch.object(engine.engine, "ready", False):
+            for message in ["Bonjour !", "salut 👋", "Merci", "Bonsoir", "Ça va ?"]:
+                r = rag.answer(self.a, message)
+                self.assertTrue(r["text"])
+                self.assertFalse(r["sources"])
+            main.create(db.Agent(name="A", active=False), self.a)
+            with self.assertRaises(ValueError):
+                rag.answer(self.a, "Bonjour")
+
+    def test_general(self):
+        with (
+            patch.object(engine.engine, "embed", return_value=[1, 0]),
+            patch.object(
+                engine.engine,
+                "request",
+                return_value={"choices": [{"message": {"content": "Paris."}}]},
+            ) as llm,
+        ):
+            result = rag.answer(self.a, "Quelle est la capitale de la France ?")
+            self.assertIn("Paris", result["text"])
+            self.assertIn("Culture générale", result["text"])
+            self.assertFalse(result["sources"])
+            for q in [
+                "Bonjour, quels sont vos tarifs ?",
+                "Où en est ma commande ?",
+                "Quel est votre numéro ?",
+            ]:
+                self.assertEqual(
+                    rag.answer(self.a, q)["text"], db.agent(self.a).fallback
+                )
+            main.create(db.Agent(name="A", general_knowledge=False), self.a)
+            self.assertEqual(
+                rag.answer(self.a, "Quelle est la capitale de la France ?")["text"],
+                db.agent(self.a).fallback,
+            )
+            llm.assert_called_once()
+
+    def test_legacy_prompt(self):
+        a = db.Agent(
+            name="A",
+            system_prompt="Sélectionne uniquement les passages répondant directement à la question.",
+        )
+        self.assertEqual(a.system_prompt, db.Agent(name="B").system_prompt)
+        self.assertTrue(a.general_knowledge)
+        self.assertEqual(
+            db.Agent(name="B", system_prompt="Sois bref").system_prompt, "Sois bref"
+        )
 
     def test_extract(self):
         d = Path(tmp.name)
