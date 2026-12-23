@@ -1,0 +1,12 @@
+data/
+models/
+app/engines/
+app/runtime/
+__pycache__/
+.env
+*.exe
+*.zip
+*.db*
+location.txt
+.venv/
+.ruff_cache/
