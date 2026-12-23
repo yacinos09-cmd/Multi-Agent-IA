@@ -1,0 +1,70 @@
+{
+  "files": {
+    "CPU": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b13656/llama-b13656-bin-win-cpu-x64.zip",
+      "d31d5d1a9ee27524ddc0d0258175d0e36791558b55edda0cdc251f65d0354426",
+      27765643
+    ],
+    "CUDA": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b13656/llama-b13656-bin-win-cuda-12.4-x64.zip",
+      "3e584c95915097bb3a66c154a6ec3670574f597b44ed071a1974efed7b882b8e",
+      409746951
+    ],
+    "Vulkan": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b13656/llama-b13656-bin-win-vulkan-x64.zip",
+      "8235422914b401f9f7c59ec2e7f735ac77f4e6b9ef8779617b0c131c09dba1fb",
+      31158747
+    ],
+    "ROCm": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b13656/llama-b13656-bin-win-rocm-10.0-x64.zip",
+      "5bf3000db01a3ac264a515e4f8f6a2582272e93ef49613869a9864375628ad2f",
+      456727642
+    ],
+    "SYCL": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b13656/llama-b13656-bin-win-sycl-x64.zip",
+      "e7cfbebf4fb4c28fda9003de7b1c438438c4a8268c9fe05446e0fbc623041fb0",
+      179531352
+    ],
+    "cudart": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b13656/cudart-llama-bin-win-cuda-12.4-x64.zip",
+      "8c79a9b226de4b3cacfd1f83d24f962d0773be79f1e7b75c6af4ded7e32ae1d6",
+      391443627
+    ],
+    "1.5B": [
+      "https://huggingface.co/bartowski/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf",
+      "1adf0b11065d8ad2e8123ea110d1ec956dab4ab038eab665614adba04b6c3370",
+      986048768
+    ],
+    "3B": [
+      "https://huggingface.co/bartowski/Qwen2.5-3B-Instruct-GGUF/resolve/main/Qwen2.5-3B-Instruct-Q4_K_M.gguf",
+      "9c9f56a391a3abbd5b89d0245bf6106081bcc3173119d4229235dd9d23253f94",
+      1929903264
+    ],
+    "7B": [
+      "https://huggingface.co/bartowski/Qwen2.5-7B-Instruct-GGUF/resolve/main/Qwen2.5-7B-Instruct-Q4_K_M.gguf",
+      "65b8fcd92af6b4fefa935c625d1ac27ea29dcb6ee14589c55a8f115ceaaa1423",
+      4683074240
+    ],
+    "14B": [
+      "https://huggingface.co/bartowski/Qwen2.5-14B-Instruct-GGUF/resolve/main/Qwen2.5-14B-Instruct-Q4_K_M.gguf",
+      "e47ad95dad6ff848b431053b375adb5d39321290ea2c638682577dafca87c008",
+      8988110976
+    ],
+    "Nomic": [
+      "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF/resolve/main/nomic-embed-text-v1.5.Q8_0.gguf",
+      "3e24342164b3d94991ba9692fdc0dd08e3fd7362e0aacc396a9a5c54a544c3b7",
+      146146432
+    ],
+    "fra": [
+      "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/fra.traineddata",
+      "ced037562e8c80c13122dece28dd477d399af80911a28791a66a63ac1e3445ca",
+      1130365
+    ],
+    "eng": [
+      "https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata",
+      "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2",
+      4113088
+    ]
+  },
+  "graph": "https://graph.facebook.com/v24.0"
+}

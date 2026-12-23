@@ -10,3 +10,6 @@ __pycache__/
 location.txt
 .venv/
 .ruff_cache/
+session.bin
+configured
+startup.log

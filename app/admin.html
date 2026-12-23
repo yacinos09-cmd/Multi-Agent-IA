@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Studio IA · Console locale</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f6fa;
+      color: #172842;
+      font:
+        15px/1.5 "Segoe UI",
+        sans-serif;
+    }
+    aside {
+      position: fixed;
+      inset: 0 auto 0 0;
+      width: 242px;
+      background: #10243b;
+      color: white;
+      padding: 25px 18px;
+      overflow: auto;
+    }
+    main {
+      margin-left: 242px;
+      padding: 32px 4vw;
+      max-width: 1300px;
+    }
+    h1,
+    h2,
+    h3 {
+      letter-spacing: -0.03em;
+      margin: 0 0 18px;
+    }
+    small {
+      color: #58708a;
+    }
+    aside small {
+      color: #9dbbd3;
+      display: block;
+      margin: 24px 0 8px;
+      letter-spacing: 0.09em;
+    }
+    aside button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      color: #d7e7fa;
+      margin: 3px 0;
+      overflow-wrap: anywhere;
+    }
+    button {
+      cursor: pointer;
+      font: inherit;
+      font-weight: 600;
+      padding: 9px 13px;
+      border: 0;
+      border-radius: 8px;
+      background: #e7eef7;
+      color: #224566;
+    }
+    button:hover,
+    .on {
+      background: #235a76;
+      color: white;
+    }
+    .primary {
+      background: #006e60;
+      color: white;
+    }
+    .danger {
+      color: #ad3036;
+      background: #ffe9e8;
+    }
+    .box,
+    section {
+      background: white;
+      border: 1px solid #dce5ef;
+      border-radius: 15px;
+      padding: 22px;
+      margin-bottom: 18px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+      margin: 10px 0;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(222px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    input,
+    select,
+    textarea {
+      display: block;
+      font: inherit;
+      font-weight: 400;
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border: 1px solid #bfcede;
+      background: #fbfdff;
+      border-radius: 7px;
+      color: inherit;
+    }
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #00786c;
+    }
+    textarea {
+      min-height: 92px;
+      resize: vertical;
+    }
+    .wide {
+      grid-column: 1/-1;
+    }
+    progress {
+      width: 100%;
+      accent-color: #008978;
+    }
+    pre,
+    #info {
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    pre {
+      font:
+        14px/1.6 Consolas,
+        monospace;
+    }
+    #info {
+      position: sticky;
+      top: 8px;
+      background: #d9f5ee;
+      color: #045346;
+      padding: 12px;
+      border-radius: 9px;
+      z-index: 2;
+    }
+    #info:empty {
+      display: none;
+    }
+    #state {
+      color: #00685a;
+      font-weight: 700;
+    }
+    .entry {
+      border-top: 1px solid #dde6ed;
+      padding: 12px 0;
+      overflow-wrap: anywhere;
+    }
+    #status {
+      padding: 15px 20px;
+    }
+    .logo {
+      font-size: 24px;
+      font-weight: 700;
+    }
+    .logo b {
+      color: #60debf;
+    }
+    @media (max-width: 750px) {
+      aside {
+        position: static;
+        width: auto;
+      }
+      main {
+        margin: 0;
+        padding: 18px;
+      }
+      aside button {
+        display: inline-block;
+        width: auto;
+      }
+    }
+  </style>
+  <aside>
+    <div class="logo"><b>◈</b> Studio IA</div>
+    <small>ESPACE LOCAL</small>
+    <div id="nav"></div>
+  </aside>
+  <main>
+    <div id="info" role="status"></div>
+    <div id="status" class="box">
+      <div id="state"></div>
+      <progress max="100" value="0"></progress><small id="sub"></small>
+    </div>
+    <div id="view"></div>
+  </main>
+  <script src="/admin.js"></script>
+</html>
