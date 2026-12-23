@@ -1,10 +1,10 @@
 Unicode true
 !include "MUI2.nsh"
 Name "Studio IA"
-OutFile "../Studio-Setup.exe"
+OutFile "..\Studio-Setup.exe"
 InstallDir "$LOCALAPPDATA\StudioIA"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+SetCompressor /SOLID zlib
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -15,13 +15,13 @@ SetCompressor /SOLID lzma
 !insertmacro MUI_LANGUAGE "French"
 Section
 SetOutPath "$INSTDIR\app"
-File "../app/*.py"
-File "../app/*.js"
-File "../app/*.html"
-File "../app/*.json"
-File "../app/*.sql"
-File "../app/Studio.exe"
-File /r /x __pycache__ "../app/runtime"
+File "..\app\*.py"
+File "..\app\*.js"
+File "..\app\*.html"
+File "..\app\*.json"
+File "..\app\*.sql"
+File "..\app\Studio.exe"
+File /r /x __pycache__ "..\app\runtime"
 CreateDirectory "$INSTDIR\models"
 CreateDirectory "$INSTDIR\data"
 CreateShortcut "$SMPROGRAMS\Studio IA.lnk" "$INSTDIR\app\Studio.exe"

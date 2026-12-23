@@ -26,3 +26,6 @@ jobs:
           name: Studio-Windows-x64
           path: Studio-Setup.exe
           if-no-files-found: error
+      - name: Essai CPU sur modèles réels
+        timeout-minutes: 12
+        run: app/runtime/python.exe app/check_cpu.py

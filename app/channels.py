@@ -1,5 +1,6 @@
 """Serveur exposable. Aucune route d'administration ici."""
 
+import ipaddress
 import hashlib, hmac, json, time, threading, collections
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import (
@@ -67,6 +68,11 @@ async def chat(key: str, req: Request):
         return Response(status_code=204, headers=headers)
     now = time.monotonic()
     ip = req.client.host
+    if s.proxy_ip and ip in ("127.0.0.1", "::1"):
+        try:
+            ip = str(ipaddress.ip_address(req.headers.get("x-real-ip", ip)))
+        except ValueError:
+            raise HTTPException(400)
     if len(rates) > 4096:
         for k in list(rates):
             if not rates[k] or rates[k][-1] < now - 60:

@@ -86,6 +86,7 @@ const labels = {
   graph: "URL Graph versionnée",
   port: "Port du tunnel local",
   public: "URL publique HTTPS",
+  proxy_ip: "Faire confiance à X-Real-IP (proxy local qui remplace cet en-tête uniquement)",
   cors: "Autoriser les widgets",
   rpm: "Requêtes par minute et par IP",
   limit: "Longueur maximale",
@@ -165,7 +166,7 @@ const groups = [
     "models backend layers context model profiles embed engine concurrency oom paused",
   ],
   ["WhatsApp", "token phone waba verify secret route graph"],
-  ["Web & tunnel", "port public cors"],
+  ["Web & tunnel", "port public cors proxy_ip"],
   ["Widget", "rpm limit"],
   ["Système & données", "data models retention autostart catalog"],
 ];

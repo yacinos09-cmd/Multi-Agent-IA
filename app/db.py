@@ -60,6 +60,7 @@ class Settings(BaseModel):
     graph: str = CAT["graph"]
     port: int = Field(8765, ge=1024, le=65535)
     public: str = ""
+    proxy_ip: bool = False
     cors: bool = False
     rpm: int = Field(12, ge=1, le=1000)
     limit: int = Field(800, ge=10, le=5000)

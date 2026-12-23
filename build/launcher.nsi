@@ -1,6 +1,6 @@
 Unicode true
 Name "Studio IA"
-OutFile "../app/Studio.exe"
+OutFile "..\app\Studio.exe"
 RequestExecutionLevel user
 SilentInstall silent
 Section

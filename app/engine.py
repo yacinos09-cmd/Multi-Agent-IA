@@ -1,5 +1,6 @@
 """Installation vérifiée et supervision des serveurs llama.cpp."""
 
+import os, sys
 import subprocess, time, zipfile, hashlib, shutil, threading, re, secrets
 from urllib.parse import urlsplit
 from pathlib import Path
@@ -186,13 +187,19 @@ class Engine:
                         stdout=log,
                         stderr=log,
                         cwd=folder,
+                        env={
+                            **os.environ,
+                            "PATH": str(Path(sys.executable).parent)
+                            + os.pathsep
+                            + os.environ.get("PATH", ""),
+                        },
                         creationflags=0x08000000,
                     )
             except OSError as e:
                 raise RuntimeError("Impossible de lancer llama-server") from e
             self.procs.append(p)
             for _ in range(300):
-                if p.poll() != None:
+                if p.poll() is not None:
                     raise RuntimeError("Échec moteur, consulter logs/engine.log")
                 try:
                     if (

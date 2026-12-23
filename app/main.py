@@ -342,8 +342,8 @@ def window(link: str) -> None:
 
 
 def run() -> None:
-    init()
     if "--check" in sys.argv:
+        init()
         assert protect(protect(b"ok"), True) == b"ok"
         print(detect(str(ROOT / "models")))
         return
@@ -358,6 +358,7 @@ def run() -> None:
             if "--background" not in sys.argv:
                 window(protect(session.read_bytes(), True).decode())
             return
+    init()
     s = settings()
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
