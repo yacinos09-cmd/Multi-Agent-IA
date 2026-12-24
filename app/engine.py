@@ -231,12 +231,12 @@ class Engine:
                     json=body,
                     headers={"Authorization": "Bearer " + self.key},
                     trust_env=False,
-                    timeout=150,
+                    timeout=httpx.Timeout(300 if i == 0 else 90,connect=5),
                 )
                 r.raise_for_status()
                 return r.json()
             except httpx.HTTPError as e:
-                if attempt or not self.s.oom or self.backend == "CPU":
+                if isinstance(e,httpx.TimeoutException) or attempt or not self.s.oom or self.backend == "CPU":
                     raise
                 if (
                     isinstance(e, httpx.HTTPStatusError)

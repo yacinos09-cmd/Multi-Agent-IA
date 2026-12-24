@@ -1,6 +1,7 @@
 """Salutations locales, réponse documentée et culture générale facultative."""
 
 import json, heapq, re, unicodedata
+from typing import Callable
 import numpy as np
 from db import db, agent, event, Agent
 from engine import engine
@@ -151,7 +152,8 @@ def compose(a: Agent, question: str, selected: list[dict], history: list[str]) -
     return text
 
 
-def answer(aid: str, question: str, history: list[str] | None = None) -> dict:
+def answer(aid: str, question: str, history: list[str] | None = None,
+           *, progress: Callable[[str], None] = lambda _: None) -> dict:
     a = agent(aid)
     if not a.active:
         raise ValueError("Agent inactif")
@@ -176,6 +178,9 @@ def answer(aid: str, question: str, history: list[str] | None = None) -> dict:
         raise TimeoutError("File saturée")
     try:
         search = question
+        progress("Recherche dans les documents")
+        if len(history) >= 2 and social(a,history[-2]):
+            history=history[:-2]
         if len(history) >= 2 and len(question) < 100:
             search = history[-2][:180] + " / " + question
         q = unit(engine.embed(search, True))
@@ -207,6 +212,7 @@ def answer(aid: str, question: str, history: list[str] | None = None) -> dict:
                 normalize(question),
             )
             if general_allowed(a, question) or task:
+                progress("Rédaction de la réponse")
                 text = compose(a, question, [], history)
                 if text:
                     out["text"] = text + (
@@ -235,6 +241,7 @@ def answer(aid: str, question: str, history: list[str] | None = None) -> dict:
             content = test
         if not passages:
             return out
+        progress("Sélection des passages")
         r = engine.request(
             0,
             dict(
@@ -265,6 +272,7 @@ def answer(aid: str, question: str, history: list[str] | None = None) -> dict:
             return general()
         if ids:
             selected = [hits[n - 1] for n in dict.fromkeys(ids)]
+            progress("Rédaction avec les sources")
             text = compose(a, question, selected, history)
             if not text:
                 return out

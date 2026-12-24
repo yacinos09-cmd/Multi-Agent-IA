@@ -118,6 +118,14 @@ def test(root: Path) -> None:
                 time.sleep(1)
             else:
                 raise TimeoutError("Indexation")
+            with httpx.Client(base_url=f"http://127.0.0.1:{opts['port']}", trust_env=False, timeout=180, headers={"X-Studio":"chat"}) as visitor:
+                with visitor.stream("POST", "/talk/"+aid, json={"message":"À quelle heure ouvre la bibliothèque le lundi ?", "history":["bonjour","Bonjour ! Comment puis-je vous aider ?"]}) as response:
+                    response.raise_for_status()
+                    frames = response.iter_lines()
+                    assert '"status"' in next(frames)
+                    rest = "".join(frames)
+                    assert '"done": true' in rest and "guide.txt" in rest and '"error"' not in rest
+                    print("SSE et citation via le chat public OK")
             result = post(
                 "/ask/" + aid,
                 json={"message": "À quelle heure ouvre la bibliothèque le lundi ?"},

@@ -1,6 +1,10 @@
-# Studio IA 1.2.2 · Windows 11 x64
+# Studio IA 1.2.3 · Windows 11 x64
 
 Version pilote pour un compte Windows. Les modèles sont exécutés sur le PC. Les canaux publics transmettent les questions et les réponses au navigateur ou à Meta. Ne publier que des documents destinés aux visiteurs de chaque canal.
+
+## Diagnostic du chat derrière un tunnel
+
+La version 1.2.3 ouvre le flux SSE dès la réception de la demande, puis indique l’étape et le temps écoulé toutes les cinq secondes. Les passages privés ne sont pas diffusés et la réponse attend toujours la validation des sources. Une salutation précédente est retirée de la recherche. Sur erreur, relever la référence affichée et consulter **IA & GPU → Diagnostic des demandes IA**. Les erreurs de transport et les statuts HTTP du proxy sont distingués des erreurs du moteur. Le suivi ne rend pas le calcul plus rapide. Un serveur intermédiaire configuré pour mettre les réponses en tampon peut retarder les mises à jour.
 
 ## Démarrage et mise à jour
 

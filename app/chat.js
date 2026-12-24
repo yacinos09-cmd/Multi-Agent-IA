@@ -151,7 +151,7 @@ $("form").onsubmit = async (e) => {
       method: "POST",
       headers,
       body: JSON.stringify({ message, history }),
-      signal: AbortSignal.timeout(360000),
+      signal: AbortSignal.timeout(840000),
     });
     if (!response.ok)
       throw Error(
@@ -159,8 +159,13 @@ $("form").onsubmit = async (e) => {
           403: "Lien désactivé ou agent indisponible.",
           422: "Message trop long.",
           429: "Trop de demandes, réessayez dans une minute.",
+          502: "Le tunnel ne peut pas joindre Studio IA sur le PC.",
+          503: "La file de demandes est pleine. Réessayez dans un instant.",
+          504: "Délai de réponse du serveur dépassé.",
+          524: "Cloudflare a interrompu la connexion pendant le calcul.",
+          530: "Le tunnel vers Studio IA est inaccessible.",
         }[response.status] ||
-          "Moteur indisponible. Vérifiez son état dans Studio IA.",
+          "Échec de la requête HTTP " + response.status,
       );
     const reader = response.body
       .pipeThrough(new TextDecoderStream())
@@ -177,6 +182,11 @@ $("form").onsubmit = async (e) => {
       for (const f of frames) {
         if (!f.startsWith("data: ")) continue;
         const data = JSON.parse(f.slice(6));
+        if (data.error) throw Error(data.error);
+        if (data.status) {
+          text.textContent=data.status + (data.elapsed ? " · "+data.elapsed+" s" : "…");
+          continue;
+        }
         if (data.done) done = true;
         answer += data.delta || "";
         text.textContent = answer;
@@ -194,7 +204,7 @@ $("form").onsubmit = async (e) => {
     }
     list();
   } catch (err) {
-    text.textContent = err.message;
+    text.textContent = err.name==="TimeoutError" ? "Délai du navigateur dépassé." : err instanceof TypeError ? "Connexion interrompue. Vérifiez le réseau puis réessayez." : err.message;
     q.value = message;
   } finally {
     disabled(false);

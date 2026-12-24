@@ -40,7 +40,7 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ message }),
-        signal: AbortSignal.timeout(240000),
+        signal: AbortSignal.timeout(840000),
       });
       if (!r.ok)
         throw Error(
@@ -53,7 +53,7 @@
       const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "",
         complete = false;
-      response.textContent = "";
+      let answer = "";
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -63,7 +63,10 @@
         for (const frame of frames) {
           if (!frame.startsWith("data: ")) continue;
           const item = JSON.parse(frame.slice(6));
-          response.textContent += item.delta || "";
+          if(item.error) throw Error(item.error);
+          if(item.status){response.textContent=item.status+" · "+item.elapsed+" s";continue}
+          answer+=item.delta||"";
+          response.textContent=answer;
           if (item.done) complete = true;
           main.scrollTop = main.scrollHeight;
         }

@@ -1,6 +1,6 @@
 """Serveur exposable. Aucune route d'administration ici."""
 
-import ipaddress
+import ipaddress, asyncio, secrets
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 import hashlib, hmac, json, time, threading, collections
@@ -11,7 +11,6 @@ from fastapi.responses import (
     StreamingResponse,
     Response,
 )
-from starlette.concurrency import run_in_threadpool
 import httpx
 from db import APP, db, protect, settings, event, Agent, Settings
 from rag import answer
@@ -173,16 +172,61 @@ async def respond(req: Request, aid: str, s: Settings, headers: dict):
         raise HTTPException(422, headers=headers)
     if not queue.acquire(False):
         raise HTTPException(503, headers=headers)
+    # Le worker conserve sa place jusqu'à la fin du calcul même après déconnexion.
+    ref = secrets.token_hex(4)
+    started = time.monotonic()
+    stage = ["En attente du moteur"]
+
+    def progress(label: str):
+        stage[0] = label
+
+    def work():
+        try:
+            return answer(aid, q, history, progress=progress), None
+        except Exception as exc:
+            detail = type(exc).__name__
+            if isinstance(exc, httpx.TimeoutException):
+                reason = "Le calcul a dépassé le délai du moteur local."
+            elif isinstance(exc, TimeoutError):
+                reason = "Le moteur traite déjà d’autres questions. Réessayez dans un instant."
+            elif isinstance(exc, httpx.HTTPStatusError):
+                detail += " HTTP " + str(exc.response.status_code)
+                reason = "Le moteur local a refusé la requête. Essayez une nouvelle discussion plus courte."
+            elif isinstance(exc, httpx.ConnectError):
+                reason = "Le serveur IA local ne répond plus. Vérifiez le moteur dans Studio IA."
+            elif isinstance(exc, RuntimeError) and str(exc)=="Moteur indisponible":
+                reason = "Le modèle n’est pas prêt. Vérifiez son chargement dans Studio IA."
+            else:
+                reason = "Le traitement de la question a échoué."
+            event("diagnostic IA", f"{ref} · {stage[0]} · {detail} · {int(time.monotonic()-started)} s")
+            return None, f"{reason} Réf. {ref}"
+        finally:
+            queue.release()
+
     try:
-        result = await run_in_threadpool(answer, aid, q, history)
-    except Exception as e:
-        event("widget", type(e).__name__)
-        raise HTTPException(503, headers=headers)
-    finally:
+        job = asyncio.get_running_loop().run_in_executor(None,work)
+    except Exception:
         queue.release()
+        raise
     return StreamingResponse(
-        stream(result), headers=headers, media_type="text/event-stream"
+        follow(job,stage,started), headers={**headers,"Cache-Control":"no-cache, no-store, no-transform"},
+        media_type="text/event-stream"
     )
+
+
+async def follow(job,stage:list[str],started:float,interval:float=5.0):
+    # Le premier événement part sans attendre l'inférence. Seul le texte validé est ensuite envoyé.
+    yield 'data: {"status":"Question reçue","elapsed":0}\n\n'
+    while not job.done():
+        finished,_ = await asyncio.wait([job],timeout=interval)
+        if not finished:
+            yield "data: "+json.dumps({"status":stage[0],"elapsed":int(time.monotonic()-started)})+"\n\n"
+    result,error=job.result()
+    if error:
+        yield "data: "+json.dumps({"error":error,"done":True})+"\n\n"
+        return
+    for frame in stream(result):
+        yield frame
 
 
 @api.get("/webhook")

@@ -421,3 +421,33 @@ class Studio(unittest.TestCase):
         self.assertEqual(web.get("/directory",headers=headers).json(),[])
         main.remove(self.b)
         self.assertFalse(db.settings().homepage)
+
+    def test_waiting_stream(self):
+        import asyncio
+        async def probe():
+            loop=asyncio.get_running_loop()
+            future=loop.create_future()
+            frames=channels.follow(future,["Recherche"],loop.time(),0.01)
+            first=await anext(frames)
+            self.assertIn("status",first)
+            self.assertFalse(future.done())
+            self.assertIn("Recherche",await anext(frames))
+            future.set_result((dict(text="Texte validé",sources=[]),None))
+            self.assertIn("delta",await anext(frames))
+            self.assertIn("done",await anext(frames))
+        asyncio.run(probe())
+
+    def test_timeout_redaction(self):
+        import httpx
+        main.rotate(self.a)
+        key=main.config()["agents"][0]["widget"]
+        with patch.object(channels,"answer",side_effect=httpx.ReadTimeout("private timeout details")):
+            r=web.post("/chat/"+key,headers={"Origin":"https://site.invalid"},json={"message":"demande test"})
+        self.assertIn('"error"',r.text)
+        self.assertNotIn("private timeout details",r.text)
+        self.assertIn("ReadTimeout",main.state()["events"][0]["detail"])
+
+    def test_no_greeting_in_search(self):
+        with patch.object(engine.engine,"embed",return_value=[1,0]) as embed:
+            rag.answer(self.a,"Quels sont vos tarifs ?",["bonjour","Bonjour ! Comment puis-je vous aider ?"])
+            embed.assert_called_once_with("Quels sont vos tarifs ?",True)

@@ -282,6 +282,9 @@ function settings(p) {
     });
     btn(r, "Redétecter le matériel", () => action("hardware"));
     btn(r, "Tester le modèle", () => action("test"));
+    const diagnostics=el(box,"details");
+    el(diagnostics,"summary","Diagnostic des demandes IA");
+    el(diagnostics,"pre").id="diagnostics";
     btn(r, "Pause / reprise de l’indexation", async () => {
       await action("pause");
       await refresh();
@@ -659,6 +662,7 @@ function paint(data) {
       " · Disque libre : " +
       gb(s.hardware.disk);
   }
+  if ($("diagnostics")) $("diagnostics").textContent=data.events.filter(e=>e.kind==="diagnostic IA").map(e=>new Date(e.ts*1000).toLocaleString()+" · "+e.detail).join("\n") || "Aucune erreur récente";
   if ($("events"))
     $("events").textContent = data.events
       .map(
