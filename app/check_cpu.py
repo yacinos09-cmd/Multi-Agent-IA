@@ -1,6 +1,6 @@
 """Essai de bout en bout sur installation isolée et ports libres (~1,16 Go)."""
 
-import os, subprocess, sys, tempfile
+import os, subprocess, sys, tempfile, time
 from pathlib import Path
 import httpx
 
