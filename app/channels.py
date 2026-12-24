@@ -34,6 +34,7 @@ local = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 local.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
 
 
+@api.get("/")
 @api.get("/chat")
 @local.get("/chat")
 def chat_page():
@@ -59,6 +60,9 @@ def available(req: Request) -> list[dict]:
     with db() as c:
         if req.app is local:
             rows = c.execute("select id,config from agents")
+        elif not req.headers.get("x-link"):
+            # Seul cet agent est consultable sans lien. La même règle protège /talk.
+            rows = c.execute("select id,config from agents where id=?", (settings().homepage,))
         else:
             rows = c.execute(
                 "select id,config from agents join links on agent_id=id where channel='web' and token=?",

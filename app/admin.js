@@ -95,6 +95,7 @@ const labels = {
   verify: "Verify Token",
   secret: "App Secret",
   route: "Agent WhatsApp",
+  homepage: "Agent public d’accueil",
   graph: "URL Graph versionnée",
   port: "Port du tunnel local",
   public: "URL publique HTTPS",
@@ -144,6 +145,7 @@ function fields(p, obj, keys) {
         "Questions de qualification",
       ],
       backend: ["Auto", "CUDA", "Vulkan", "ROCm", "SYCL", "CPU"],
+      homepage: ["", ...cfg.agents.map((a) => a.id)],
       route: ["", ...cfg.agents.map((a) => a.id)],
       model: [
         "Auto",
@@ -156,7 +158,7 @@ function fields(p, obj, keys) {
         el(
           e,
           "option",
-          k === "route"
+          (k === "route" || k === "homepage")
             ? cfg.agents.find((a) => a.id === id)?.name || "Aucun"
             : id,
         ).value = id;
@@ -202,7 +204,7 @@ const groups = [
     "models backend layers context model profiles embed engine concurrency oom paused",
   ],
   ["WhatsApp", "token phone wa_number waba verify secret route graph"],
-  ["Web & tunnel", "port chat_port public cors proxy_ip"],
+  ["Web & tunnel", "port chat_port public homepage cors proxy_ip"],
   ["Widget", "rpm limit"],
   ["Système & données", "data models retention autostart catalog"],
 ];
@@ -231,6 +233,14 @@ function settings(p) {
     el(box, "pre").id = "hardware";
   }
   if (tab === 2) {
+    el(box, "h3", "Page d’accueil du domaine");
+    el(box, "p", "L’agent public répond à tous les visiteurs sans lien ni clé. Réservez-le aux documents publics. Choisissez Aucun pour retirer cet accès. Les liens individuels restent indépendants.");
+    if (cfg.settings.public) {
+      const link=el(box,"a","Ouvrir la page publique");
+      link.href=cfg.settings.public;
+      link.target="_blank";
+      link.rel="noreferrer";
+    }
     el(
       box,
       "p",
@@ -256,7 +266,12 @@ function settings(p) {
   const read = fields(box, cfg.settings, groups[tab][1].split(" ")),
     r = el(box, "div", "", "row");
   async function save() {
-    notify(await api("/settings", { ...cfg.settings, ...read() }));
+    const next = { ...cfg.settings, ...read() };
+    if (next.homepage && next.homepage !== cfg.settings.homepage) {
+      const name = cfg.agents.find(a=>a.id===next.homepage)?.name;
+      if (!confirm("Publier "+name+" sur la page d’accueil ? Toute personne ayant accès au domaine pourra interroger ses documents.")) return;
+    }
+    notify(await api("/settings", next));
     await refresh();
   }
   btn(r, "Enregistrer", save, "primary");

@@ -98,7 +98,12 @@ async function init() {
   if (!r.ok) throw Error();
   agents = await r.json();
   if (!agents.length) {
-    fail("Aucun agent disponible. Vérifiez que le lien est actif.");
+    const intro = el(feed, "div", "");
+    intro.id = "intro";
+    el(intro,"div","◈","mark");
+    el(intro,"h1",key ? "Lien indisponible" : "Bienvenue");
+    el(intro,"p",key ? "Ce lien a expiré ou cet agent a été désactivé. Demandez un nouveau lien." : "Aucun assistant n’est disponible sur cette page. Si vous avez reçu un lien de discussion, ouvrez-le en entier.");
+    disabled(true);
     return;
   }
   for (const item of agents) el(selector, "option", item.name).value = item.id;

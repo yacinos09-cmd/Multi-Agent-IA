@@ -67,6 +67,12 @@ def test(root: Path) -> None:
             assert not ask("Bonjour, quels sont vos tarifs ?")["sources"]
             general = ask("Quelle est la capitale de la France ?")
             assert "Paris" in general["text"] and not general["sources"]
+            opts["homepage"] = aid
+            post("/settings", json=opts)
+            with httpx.Client(base_url=f"http://127.0.0.1:{opts['port']}", trust_env=False, headers={"X-Studio":"chat"}) as visitor:
+                assert visitor.get("/").status_code == 200
+                assert visitor.get("/directory").json()[0]["id"] == aid
+                assert "Bonjour" in visitor.post("/talk/"+aid, json={"message":"Bonjour"}).text
             post("/share/" + aid + "/web")
             code = client.get("/config").json()["agents"][0]["links"]["web"]
             for channel in (opts["chat_port"], opts["port"]):

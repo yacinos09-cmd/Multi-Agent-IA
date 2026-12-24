@@ -406,3 +406,18 @@ class Studio(unittest.TestCase):
             main.share(self.b, "wa", True)
             receive("4", "Agent:" + code)
             self.assertFalse(channels.dispatch())
+
+    def test_domain_home(self):
+        headers={"X-Studio":"chat"}
+        self.assertIn("chat.js", web.get("/").text)
+        self.assertEqual(web.get("/directory",headers=headers).json(),[])
+        self.s.homepage=self.b
+        db.save(self.s)
+        self.assertEqual([a["id"] for a in web.get("/directory",headers=headers).json()],[self.b])
+        self.assertEqual(web.get("/directory",headers={**headers,"X-Link":"invalid"}).json(),[])
+        self.assertEqual(web.post("/talk/"+self.a,headers=headers,json={"message":"Bonjour"}).status_code,403)
+        self.assertIn("Bonjour",web.post("/talk/"+self.b,headers=headers,json={"message":"Bonjour"}).text)
+        main.create(db.Agent(name="B",active=False),self.b)
+        self.assertEqual(web.get("/directory",headers=headers).json(),[])
+        main.remove(self.b)
+        self.assertFalse(db.settings().homepage)

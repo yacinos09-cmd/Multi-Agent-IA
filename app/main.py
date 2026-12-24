@@ -149,6 +149,8 @@ def update(s: Settings):
         https(s.public)
     if s.route:
         agent(s.route)
+    if s.homepage:
+        agent(s.homepage)
     if not Path(s.models).is_absolute() or not Path(s.data).is_absolute():
         raise ValueError("Chemin absolu requis")
     if s.data != str(DATA):
@@ -204,8 +206,11 @@ def remove(aid: str):
     with db() as c:
         rows = c.execute("select * from documents where agent_id=?", (aid,)).fetchall()
         c.execute("delete from agents where id=?", (aid,))
-    if s.route == aid:
-        s.route = ""
+    if aid in (s.route, s.homepage):
+        if s.route == aid:
+            s.route = ""
+        if s.homepage == aid:
+            s.homepage = ""
         save(s)
     for r in rows:
         ingest.path_for(r).unlink(missing_ok=True)

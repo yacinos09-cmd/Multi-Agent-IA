@@ -1,6 +1,12 @@
-# Studio IA 1.2 · Windows 11 x64
+# Studio IA 1.2.1 · Windows 11 x64
 
 Version pilote pour un compte Windows. Les modèles sont exécutés sur le PC. Les canaux publics transmettent les questions et les réponses au navigateur ou à Meta. Ne publier que des documents destinés aux visiteurs de chaque canal.
+
+## Afficher le chat à la racine du domaine
+
+Dans **Paramètres → Web & tunnel**, saisir l’origine publique HTTPS sans chemin et choisir un **Agent public d’accueil** actif. Enregistrer puis confirmer la publication. Ce choix est désactivé par défaut. Toute personne ayant accès au domaine pourra interroger cet agent sans clé. Choisir **Aucun** pour retirer cet accès. Les liens individuels sont indépendants et doivent être révoqués séparément. Un lien invalide ne donne pas accès à un autre agent.
+
+Pour Cloudflare Tunnel, publier le nom d’hôte entier sans filtre de chemin vers HTTP sur 127.0.0.1:8765 (port public par défaut). Vérifier /health puis /. Aucun fichier à installer chez l’hébergeur et aucun widget requis pour cette page. Ne jamais publier le port privé 8766. Sur le PC, tester http://127.0.0.1:8765/ pour voir le même chat public.
 
 ## Créer son premier agent commercial
 
