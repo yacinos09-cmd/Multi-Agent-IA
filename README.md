@@ -1,6 +1,12 @@
-# Studio IA 1.2.1 · Windows 11 x64
+# Studio IA 1.2.2 · Windows 11 x64
 
 Version pilote pour un compte Windows. Les modèles sont exécutés sur le PC. Les canaux publics transmettent les questions et les réponses au navigateur ou à Meta. Ne publier que des documents destinés aux visiteurs de chaque canal.
+
+## Démarrage et mise à jour
+
+La version 1.2.2 ne lit et ne crée plus session.bin. Le raccourci signale directement au serveur déjà ouvert dans la session Windows de rouvrir sa console. Un lancement depuis un autre dossier rouvre également cette instance. Pour changer de dossier ou de version, arrêter le serveur en cours avant de lancer le suivant. Si une ancienne version bloque le démarrage, désactiver son lancement automatique dans le Gestionnaire des tâches, redémarrer Windows puis lancer la nouvelle installation. Réactiver ensuite le démarrage dans Système & données si souhaité. Ne pas créer de fichier session.bin manuellement.
+
+Le test Windows app/check_cpu.py vérifie le signal de app/instance.py depuis le même profil et un second dossier avec espaces, puis l’arrêt. Les poids et les données restent séparés.
 
 ## Afficher le chat à la racine du domaine
 
@@ -26,6 +32,7 @@ Pour Cloudflare Tunnel, publier le nom d’hôte entier sans filtre de chemin ve
 README.md
 requirements.txt
 app/
+  instance.py       signal Windows pour rouvrir la console active
   main.py           console privée, cycle de vie et sauvegarde
   db.py             modèles Pydantic, SQLite et protection DPAPI
   schema.sql        tables et contraintes
@@ -60,7 +67,7 @@ data/
   backups/
 ```
 
-Le build génère aussi python-embed.zip et Studio-Setup.exe à la racine. La session crée session.bin, configured après installation des modèles, location.txt si le profil change et startup.log en cas d’erreur. Seuls les sources et les tests sont versionnés. L'installation crée app, models et data sous le répertoire choisi, par défaut %LOCALAPPDATA%\\StudioIA.
+Le build génère aussi python-embed.zip et Studio-Setup.exe à la racine. La session crée configured après installation des modèles, location.txt si le profil change et startup.log en cas d’erreur. Seuls les sources et les tests sont versionnés. L'installation crée app, models et data sous le répertoire choisi, par défaut %LOCALAPPDATA%\\StudioIA.
 
 ### Schéma relationnel
 
@@ -82,7 +89,7 @@ La recherche filtre d'abord l'agent et la version d'embedding en SQL. NumPy calc
 
 ### Sécurité et limites
 
-- La console utilise un port aléatoire sur la boucle locale. Elle exige un jeton aléatoire fourni dans le fragment de l'URL puis dans un en-tête. Ne jamais transmettre ce lien, session.bin ou le profil utilisateur. La console s'ouvre dans une fenêtre Edge ou dans le navigateur par défaut. Fermer la fenêtre laisse le serveur actif.
+- La console utilise un port aléatoire sur la boucle locale. Elle exige un jeton aléatoire fourni dans le fragment de l'URL puis dans un en-tête. Ne jamais transmettre ce lien ou le profil utilisateur. La console s'ouvre dans une fenêtre Edge ou dans le navigateur par défaut. Fermer la fenêtre laisse le serveur actif.
 - L'API publique est un autre serveur, sans administration. Publier uniquement son port via un proxy HTTPS. Désactiver les journaux de requêtes contenant le Verify Token. Les clés de widget et Origin sont des contrôles de publication, pas des identifiants privés. Un client HTTP peut fabriquer Origin. Pour des données privées, ajouter une authentification en amont et un contrôle d'accès par utilisateur.
 - Les salutations courantes sont locales et immédiates. Pour une question documentaire, le modèle sélectionne au plus deux passages, puis rédige une réponse. Le serveur ajoute les références vérifiées. Les passages bruts restent accessibles dans le volet d’inspection de la console. La reformulation peut être inexacte malgré des citations valides.
 - L’option **Autoriser la culture générale** est activée par défaut, y compris sur les anciens agents. Sans preuve pertinente, les réponses générales portent la mention « Culture générale · IA locale ». Elles ne sont pas vérifiées en ligne. Le filtrage des questions internes est heuristique. Pour une politique strictement documentaire, décocher cette option et enregistrer. Les salutations restent disponibles. La consigne par défaut de la version 1.0 est remplacée à la lecture. Les consignes personnalisées restent inchangées.

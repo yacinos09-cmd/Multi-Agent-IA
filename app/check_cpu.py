@@ -1,34 +1,43 @@
 """Essai de bout en bout sur installation isolée et ports libres (~1,16 Go)."""
 
-import os, subprocess, sys, time, tempfile
+import os, subprocess, sys, tempfile
 from pathlib import Path
 import httpx
 
 
+def owner(pipe) -> None:
+    import main
+    main.window = pipe.send
+    main.run()
+
+
 def test(root: Path) -> None:
     os.environ["STUDIO_ROOT"] = str(root)
-    from db import APP, protect, Settings
+    from db import APP, Settings
 
-    runtime = Path(sys.executable).with_name("pythonw.exe")
-    p = subprocess.Popen([str(runtime), str(APP / "main.py"), "--background"])
+    # Harnais isolé : intercepter l’ouverture de la fenêtre sur le runner sans bureau.
+    import multiprocessing as mp
+    parent, child = mp.Pipe(duplex=False)
+    p = mp.Process(target=owner, args=(child,))
+    p.start()
     try:
-        for _ in range(90):
-            if p.poll() is not None:
-                raise RuntimeError("Serveur arrêté au démarrage")
-            if (root / "session.bin").is_file():
-                try:
-                    if httpx.get(
-                        f"http://127.0.0.1:{Settings().port}/health", trust_env=False
-                    ).is_success:
-                        break
-                except httpx.HTTPError:
-                    pass
-            time.sleep(1)
-        else:
-            raise TimeoutError("API non joignable")
-        url, token = (
-            protect((root / "session.bin").read_bytes(), True).decode().split("#")
-        )
+        if not parent.poll(50):
+            raise TimeoutError("Administration indisponible")
+        link = parent.recv()
+        url, token = link.split("#")
+        assert not (root / "session.bin").exists()
+        assert httpx.get(f"http://127.0.0.1:{Settings().port}/health",trust_env=False).is_success
+
+        # Même dossier puis dossier d’installation différent, sans fichier de session.
+        for folder in (root, root / "YAS AI" / "StudioIA"):
+            folder.mkdir(parents=True, exist_ok=True)
+            subprocess.run(
+                [str(Path(sys.executable).with_name("pythonw.exe")), str(APP / "main.py")],
+                env={**os.environ, "STUDIO_ROOT": str(folder)}, timeout=25, check=True,
+            )
+            assert parent.poll(15) and parent.recv() == link, "Réouverture impossible"
+            assert not (folder / "session.bin").exists()
+        print("Double lancement et changement de dossier OK")
         with httpx.Client(
             base_url=url, headers={"X-Admin": token}, trust_env=False, timeout=200
         ) as client:
@@ -131,11 +140,29 @@ def test(root: Path) -> None:
             copy = ask("Rédige un slogan très court pour une librairie de quartier.")
             assert copy["text"] and "Je ne trouve pas" not in copy["text"]
             post("/action/quit")
-            p.wait(25)
+            p.join(25)
+            assert p.exitcode == 0
+            print("Arrêt du serveur OK")
+        # Vérifier que le verrou a été libéré après arrêt.
+        os.environ["STUDIO_ROOT"] = str(folder)
+        p = mp.Process(target=owner, args=(child,))
+        p.start()
+        assert parent.poll(45), "Redémarrage impossible"
+        reopened = parent.recv()
+        assert reopened != link
+        address, auth = reopened.split("#")
+        with httpx.Client(base_url=address, headers={"X-Admin":auth},trust_env=False) as client:
+            assert client.get("/config").is_success
+            assert client.post("/action/quit").is_success
+        p.join(25)
+        assert p.exitcode == 0
+        print("Redémarrage dans le second dossier OK")
     finally:
-        if p.poll() is None:
+        if p.is_alive():
             p.terminate()
-            p.wait()
+            p.join(10)
+        parent.close()
+        child.close()
 
 
 if __name__ == "__main__":

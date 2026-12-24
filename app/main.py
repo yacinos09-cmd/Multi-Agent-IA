@@ -20,14 +20,15 @@ from db import (
     db,
     settings,
     save,
-    init,
     protect,
+    init,
     uid,
     pointer,
     event,
 )
 from engine import engine, status, port
 from hardware import detect
+from instance import Instance
 from rag import answer
 
 admin = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
@@ -409,23 +410,20 @@ def run() -> None:
         assert protect(protect(b"ok"), True) == b"ok"
         print(detect(str(ROOT / "models")))
         return
-    session = ROOT / "session.bin"
-    if os.name == "nt":
-        import ctypes
+    instance = Instance()
+    try:
+        if instance.start("--background" in sys.argv):
+            serve(instance)
+    finally:
+        instance.close()
 
-        mutex = ctypes.windll.kernel32.CreateMutexW(
-            None, False, "Local\\StudioMultiAgentIA"
-        )
-        if ctypes.windll.kernel32.GetLastError() == 183:
-            if "--background" not in sys.argv:
-                window(protect(session.read_bytes(), True).decode())
-            return
+
+def serve(instance: Instance) -> None:
     init()
     s = settings()
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     link = f"http://127.0.0.1:{sock.getsockname()[1]}/#{token}"
-    session.write_bytes(protect(link.encode()))
 
     def server(api, port):
         return uvicorn.Server(
@@ -445,9 +443,17 @@ def run() -> None:
     ui = server(admin, 0)
     web = server(channels.api, s.port)
     chat_server = server(channels.local, s.chat_port)
-    spawn(chat_server.run)
-    spawn(ui.run, [sock])
-    spawn(web.run)
+    servers = (chat_server, ui, web)
+
+    def listen(listener, sockets):
+        try:
+            listener.run(sockets)
+        finally:
+            listener.stopped.set()
+
+    for listener in servers:
+        listener.stopped = threading.Event()
+        spawn(listen, listener, [sock] if listener is ui else None)
     for _ in range(100):
         if ui.started and web.started and chat_server.started:
             break
@@ -470,12 +476,19 @@ def run() -> None:
     else:
         spawn(engine.setup, s)
     try:
-        while not stop.wait(1):
-            pass
+        while not stop.wait(0.2):
+            if instance.requested():
+                try:
+                    window(link)
+                except OSError as exc:
+                    event("fenêtre", type(exc).__name__)
     finally:
         ui.should_exit = web.should_exit = chat_server.should_exit = True
         engine.stop()
-        session.unlink(missing_ok=True)
+        # Laisser les écouteurs libérer leurs ports avant le prochain lancement.
+        until = time.monotonic() + 3
+        while not all(server.stopped.is_set() for server in servers) and time.monotonic() < until:
+            time.sleep(0.05)
 
 
 if __name__ == "__main__":
